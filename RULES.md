@@ -963,16 +963,25 @@ sent seven paragraphs, and elsewhere read core 1's moves as a minimum ("the
 default format is answer + 2-3 facts + one reversing fact"); across 145
 DeepSeek replies to messages of 60 words or fewer, 67 ran past 120 words.
 
-The reply gate sends a long reply back only when Chaehan's message asks for a
-short answer ("concise", "1-2 sentences", "this is too long"). A reply to a message
-that only looks like one thing is logged and goes out as written, because a
-send-back reaches Chaehan after the reply is read and costs a model turn. On
-2026-11-29 the inferred check sent 3 of 13 DeepSeek replies back in an hour,
-two of them corrections inside a task and one a decision question that the
-decision form answers in four sentences. Chaehan's words: "you overdid it with
-the gate. now every deepseek request in openchamber is followed by such an
-automatic message which triggers more processing and it doesn't make sense as
-it was already processed".
+A length is set before the reply is written, never by sending the reply back.
+The harness counts a budget from Chaehan's message (`scripts/reply_budget.py`:
+the things it asks, whether it asks for a short answer, whether it asks for a
+long form) and appends it to the message as a line `[Reply budget ...]`, from
+Claude Code's UserPromptSubmit hook and from the opencode plugin
+`plugins/reply-gate`. The reply gate only records whether the reply kept the
+budget. A send-back reaches Chaehan after the reply is read, so Chaehan reads
+the same answer twice and pays a model turn: on 2026-11-29 the gate sent 6 replies
+back for length. A test that day, two runs per question with the budget line,
+gave 39 words where the prompt alone gave 101 on the Google Ads question, 115
+where it gave 517 on the gum question, and 66 where it gave 266 on the
+follow-up ending "give concise answer", and every reply still answered each
+thing asked. Chaehan's words, on the send-back for an inferred one-thing
+message: "you overdid it with the gate. now every deepseek request in
+openchamber is followed by such an automatic message which triggers more
+processing and it doesn't make sense as it was already processed"; and on the
+send-back kept for a short-answer request: "the reprompt for a short answer is
+stupid. you must find a better mechanism to make deepseek or claude respond
+more concisely".
 
 **Every part of the question gets its own verdict, and a mechanism is not a
 verdict.** A yes/no question opens with the yes or the no, except one that
