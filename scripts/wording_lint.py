@@ -167,6 +167,18 @@ def lint_text(text: str, rules) -> list[tuple[int, str, str, str]]:
 FENCE = re.compile(r"^\s*(?:```|~~~)")
 LIST_MARK = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 BOLD_LEAD = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?\*\*[^*\n]+\*\*[:.]?\s*\S")
+# The failure register's fixed field labels are its format, not a lead-in: Chaehan,
+# 2026-11-29: "keep the bold labels"; RULES.md 19 (socrates agent/failures.md).
+REGISTER_LABELS = re.compile(
+    r"^\s*\*\*(?:"
+    + "|".join(re.escape(label) for label in (
+        "Principle.", "The principle.", "Instance.", "The instance.",
+        "Why it happened.", "Fix.", "The fix.", "The fix (implemented).",
+        "Prevention.", "Detection.",
+    ))
+    + r")\*\*",
+    re.I,
+)
 THOUSANDS = re.compile(r"(?<![\d,.])\d{1,3}(?:,\d{3})+(?![\d,])")
 SENTENCE = re.compile(r"\S.*?(?:[.!?](?=\s|$)|$)", re.S)
 YOU_OPEN = re.compile(r"^[\"'(]*(?:you|your|yours|you're|you'll|you've|you'd)\b", re.I)
@@ -254,7 +266,7 @@ def rhythm_hits(text: str) -> list[tuple[int, str, str, str]]:
     first_line = None
     for block in _prose_blocks(text):
         for lineno, line in block:
-            if BOLD_LEAD.match(line):
+            if BOLD_LEAD.match(line) and not REGISTER_LABELS.match(line):
                 hits.append((lineno, "flag", line.strip()[:50], BOLD_FIX))
             for m in THOUSANDS.finditer(line):
                 hits.append((lineno, "flag", m.group(0), THOUSANDS_FIX))
