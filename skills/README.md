@@ -25,7 +25,9 @@ code's design in the skill: the project README is the source and drifts first.
 | Skill | What it does | Detail and code |
 |---|---|---|
 | `brave-attach` | starts Brave with remote debugging and attaches a Selenium driver for browser automation | `scripts/` |
+| `date-analysis` | a date recording into the Affinity note: the turning point, her feelings, the comparison with earlier dates, quotes with times | socrates `skills/date-analysis`, Drive Affinity folder |
 | `evernote` | reads, writes, searches and appends Evernote notes by title through the Thrift CLI; one label keeps its place, its value follows it | `briefs/`, `scripts/` |
+| `foyer-claim` | one PDF per provider from the day's scans, a patient page with each invoice and the total, filed in the claims folder | `scripts/` |
 | `gmail-setup` | sends and reads Gmail, including the KUBS mailbox `chaehanso@korea.ac.kr`; re-consents OAuth | `scripts/`; `README.md` at the repo root |
 | `grill-instruct` | asks one question at a time to write agent instruction or skill files without prediction-as-prior wording | — |
 | `hanji` | reads and writes Hanji notes through the local `hanji` CLI and `hanji_note.py`, with images, tags and versions | `scripts/` |
@@ -39,10 +41,14 @@ code's design in the skill: the project README is the source and drifts first.
 | `life-overview` | the dated Life Overview; the instructions live in socrates `skills/`, the note gate and scripts here | `scripts/`; the same two adapters |
 | `llm-smoke` | verifies LLM auth and connectivity end to end and reports which key source resolved | `scripts/` |
 | `receipt-note` | a receipt or booking into an Evernote note with an itinerary card at the top | `email_shot.py`, `render_card.py` |
+| `runbook` | runs a test-first runbook and ends in the one report the `report_check.py` gate accepts | `scripts/` |
 | `sourcing` | provider comparison tables in `memory/src_*.md`: vendors, quotes, reply checks | `README.md` (the routing rule for `src_` files) |
 | `stock-analysis` | scores AI, chip and robotics stocks 0-10 on cash, R&D, CEO, debt and outlook into the dated Hanji "Stock Review"; positions stay in socrates | `scripts/quotes.py` (Yahoo prices and accounts, the score), `reference.md` (listings, universe); socrates `memory/stocks.md` |
 | `update-css` | a 200 m + 400 m swim test into CSS, its effort zones and `config/benchmark.yaml` | swim `config/benchmark.yaml`, `swim/AGENTS.md` |
 | `vendor-bump` | rolls every consumer repo's pinned agentkit ref to a new tag | `scripts/` |
+| `weekly-room-near-pool` | weekly 33m2 rooms screened against the pool, floor, interior and rate criteria | socrates `skills/weekly-room-near-pool` |
+
+The usage order, what to reach for first, is in the socrates repo's `docs/skills.md`.
 
 ## Commands
 
