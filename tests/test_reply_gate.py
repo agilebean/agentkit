@@ -246,6 +246,43 @@ def test_planing_is_not_a_request_for_a_plan(monkeypatch, capsys, tmp_path) -> N
     assert code == 2 and records[-1]["length"] is True
 
 
+def test_a_research_request_with_short_in_it_sets_no_length(monkeypatch, capsys, tmp_path) -> None:
+    # "find short weekly rooms near a 25m pool in Gangnam" asks for depth: the
+    # "short" describes the rooms, not the reply.
+    ask = "find short weekly rooms near a 25m pool in Gangnam"
+    reply = " ".join(["The room is 600000 won a week with a 25m pool nearby."] * 25)
+    assert len(reply.split()) == 300 and len(ask.split()) < gate.PROMPT_MAX_WORDS
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
+    assert (code, out) == (0, "") and records[-1]["length"] is False
+
+
+def test_too_long_about_a_flight_sets_no_length(monkeypatch, capsys, tmp_path) -> None:
+    # With the depth word "compare" in it, only CONCISE could block this message.
+    ask = "compare the flights, is the flight too long for a day trip"
+    reply = " ".join(["The room is 600000 won a week with a 25m pool nearby."] * 25)
+    assert len(reply.split()) == 300
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
+    assert (code, out) == (0, "") and records[-1]["length"] is False
+
+
+def test_a_short_answer_sets_the_length(monkeypatch, capsys, tmp_path) -> None:
+    ask = "give me a short answer, is it safe"
+    reply = " ".join(["Check the referral before Monday."] * 40)
+    assert len(reply.split()) == 200
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
+    assert code == 2 and records[-1]["length"] is True and records[-1]["blocked"] is True
+    assert "asks for a short answer" in json.loads(out)["text"]
+
+
+def test_this_is_too_long_as_a_continuation_sets_the_length(monkeypatch, capsys, tmp_path) -> None:
+    # The continued request has a depth word, so only the continuation's
+    # "this is too long" can set the length.
+    asked = [_user("u1", "compare the two bid strategies over the last week and tell me which one won"),
+             _said("a1", GOOD), _user("u2", "this is too long"), _said("a2", LONG)]
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, asked)
+    assert code == 2 and records[-1]["length"] is True and records[-1]["blocked"] is True
+
+
 def test_a_harness_line_is_not_the_typed_prompt(monkeypatch, capsys, tmp_path) -> None:
     typed = " ".join(["move the melbourne flight to march"] * 14)
     harness = ("I hit my usage limit while you were working, but it has reset now. "
