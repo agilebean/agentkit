@@ -2352,15 +2352,18 @@ loads onto the machine.
 - **One sweep per change set.** Before writing, grep every file for the wording
   being changed and fix every occurrence in one pass, including paraphrases in
   neighbouring files. Each missed occurrence costs a full round trip later.
-- **The go-gate.** A pass expected to exceed about 15 tool
-  calls, or that launches any GUI app, starts with a cost line and stops for their
-  go: "this pass is N calls, about X s of machine time, N app launch(es)". Small
-  passes (a read, a text edit, one render) run through and report the cost
-  afterwards. Count the whole pass, not the single command, and count per
-  deliverable: a second pass makes its own count. The stop does not suspend
-  rule 62: whatever the pass needs the user to decide goes into the question
-  tool in that same turn, alongside the cost line - a decision list in the
-  stopping reply costs him a whole extra round trip.
+- **The cost line, never a stop.** A pass expected to exceed about 15 tool
+  calls, or that launches any GUI app, opens its reply with a cost line: "this
+  pass is N calls, about X s of machine time, N app launch(es)". The line is
+  reported and the pass then runs to the deliverable he asked for. A halt
+  between two halves of one deliverable costs him a whole turn and buys nothing
+  (Chaehan, 2026-11-29: "why did you not run the pass 2 yet despite my
+  instruction? who tells you to stop? we need to remove this constraint for the
+  future"). Small passes report the cost afterwards. Count the whole pass, not
+  the single command, and count per deliverable: a second pass makes its own
+  count. The pass stops only where the next step needs a decision of his (rule
+  62 puts it in the question tool in the same turn) or where it would redo work
+  already reported.
 - **Reuse the project's pipeline; never re-derive the recipe.** When a repeated
   pass has a script in the project, the pass is one command. A new recipe is
   written only when the pass is genuinely new, and it lands in the project, not
