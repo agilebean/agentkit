@@ -1,6 +1,6 @@
 ---
-name: update-css
-description: Update the swim CSS benchmark from a new 200 m + 400 m test, where a 250 m trial is scaled to the 200 m inside itself and a trial with a stop is taken at the effective time the user gives: compute CSS, generate the 60-90% effort zones, record them in config/benchmark.yaml, update the swim tests, and add a row to the Evernote "Swim Benchmarks" note. Use when the user says "update css", "new css test", or reports 400 m and 200 m test times.
+name: update-swim-css
+description: Update the swim CSS benchmark from a new 200 m + 400 m test, where a 250 m trial is scaled to the 200 m inside itself and a trial with a stop is taken at the effective time the user gives: compute CSS, generate the 60-90% effort zones, record them in config/benchmark.yaml, update the swim tests, and add a row to the Evernote "Swim Benchmarks" note. Use when the user says "update swim css", "update css", "new css test", or reports 400 m and 200 m test times.
 ---
 
 # Update CSS benchmark (swim)
