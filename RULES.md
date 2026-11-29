@@ -945,6 +945,18 @@ mechanism blocks, a candidate table, and caveats; the user rejected it as
 "incredibly overcomplicated" and supplied the two-sentence format as the
 standard.
 
+**The research behind an answer sets no length, and the three moves of core 1
+are a ceiling that no reply fills by default.** The length is set from his message before the
+first word: a message that asks one thing gets two sentences after six web
+searches as after none, and a question asked inside a task ("is mcp available
+now? commit") gets one sentence of the report. The test on the draft: delete
+everything after the second sentence; if his decision does not change, the
+deleted part was never owed. In failure 270 the model knew the form ("Rule 21:
+focused question → answer + one consequence", in its own reasoning) and still
+sent seven paragraphs, and elsewhere read core 1's moves as a minimum ("the
+default format is answer + 2-3 facts + one reversing fact"); across 145
+DeepSeek replies to messages of 60 words or fewer, 67 ran past 120 words.
+
 **Every part of the question gets its own verdict, and a mechanism is not a
 verdict.** A yes/no question opens with the yes or the no, except one that
 asks whether the user's amount is enough, which opens with the norm (next
@@ -991,7 +1003,7 @@ user needs a record line like any other fact.
 
 Neighbours: rule 244.
 
-Evidence: failures 118, 141 and 262, and the entry "Evidence for rule 21", in socrates `agent/failures.md`.
+Evidence: failures 118, 141, 262 and 270, and the entry "Evidence for rule 21", in socrates `agent/failures.md`.
 
 ### 22. User-stated patterns are facts, not bias observations
 
@@ -1601,11 +1613,22 @@ user asked for selection.
   "stays out" note if they go anywhere. Reading the request as "add the line"
   is an archive answer to a selection question.
 
+- An option search (rooms, flights, clubs, products) is the same selection.
+  The reply gives the two or three that come closest to his standard, read
+  from his profile and his own anchors, never every option that clears the
+  hard gates, and one line says how many were dropped and by which gate. The
+  low end of a range he sets is a quality gate like the high end: a room under
+  it is cheap because it is small, a semi-basement or old. When he names a
+  count ("at least 10"), the count comes from the top of his standard, never
+  from the cheapest end. Failure 272: a Hannam list of 26 rooms that opened
+  with a ₩19.5만 반지하 and two 9.9㎡ rooms, and a screen that kept nine rooms
+  all under his ₩60만 floor ("the budget was never the binding gate").
+
 Failure mode: an integration that keeps every extracted item instead of choosing.
 
 Neighbours: rules 69 and 113.
 
-Evidence: the entry "Evidence for rule 43" in socrates `agent/failures.md`.
+Evidence: failure 272, and the entry "Evidence for rule 43" in socrates `agent/failures.md`.
 
 ### 44. Availability and licensing claims are verified at the official source
 
@@ -2111,9 +2134,9 @@ Neighbours: rules 125, 131 and 134.
 
 Evidence: the entry "Evidence for rule 64" in socrates `agent/failures.md`.
 
-### 65. Every reply ends with the artifact list, in two parts: their set first, the complete set second
+### 65. The files a reply changed are named in it: inside its sentences for one or two, as a two-part list for three or more
 
-The last section of every reply lists the artifacts the work produced, in two parts, under one heading.
+A reply whose work changed one or two files names each inside its sentences, by its file name or the note's exact title, with the commit ("Recorded in `memory/googleads.md`, pushed as 38c338b"), and adds no list. A reply whose work changed three or more files that the user would open ends with the list, in two parts, under one heading. A reply that changed nothing lists nothing. Chaehan, 2026-11-29, of a two-sentence record report that also carried a "Files changed" line: "no this is too verbose. just 1-2 sentences!"
 
 **Part 1 — their set.** The artifacts the request was about, or the ones they are most likely to open, in priority order: the file they asked to see, the note they will send, the document that now holds the decision. Most relevant first, in the order it became relevant to them during the turn, not the order the agent handled it. This is the part they read; each entry names the file so it opens without a search.
 
@@ -2121,13 +2144,13 @@ The last section of every reply lists the artifacts the work produced, in two pa
 
 Across both parts: the scope is the work, not the single turn, so a task whose files and notes were produced over several turns lists every artifact of that task. Files are listed by their full file name, with the folder when the name alone would not locate them; Evernote notes are listed by their exact title. Nothing that was only read belongs in the list.
 
-This is the user's index of what to open, diff, or send, and it is also their record of what was merged away or deleted. A reply that changed five files and names none of them forces them to ask, and an artifact named in prose inside the reply body is not findable. The list goes last, under its own heading, and it stays even when the reply is short.
+This is the user's index of what to open, diff, or send, and it is also their record of what was merged away or deleted. A reply that changed five files and names none of them forces them to ask, and five files named in prose inside the reply body are not findable, so from three files on the list goes last, under its own heading. One or two files named in the sentence that reports them are found at once.
 
 Stated 2026-09-25: "the artefacts list should be two fold: first the most relevant files in order of highest priority first as requested or seen by the user. second all related files, to be comprehensive, eg deleted or merged files. put things like evernote as a bullet point of second tab."
 
 Neighbours: rules 59 and 183.
 
-Evidence: the entry "Evidence for rule 65" in socrates `agent/failures.md`.
+Evidence: failure 270, and the entry "Evidence for rule 65" in socrates `agent/failures.md`.
 
 ### 66. A simile reports degree, never a symptom
 
@@ -3156,11 +3179,13 @@ Evidence: failure 85, and the entry "Evidence for rule 125", in socrates `agent/
 
 When the user sets something up that lands in a later step - homework due at the next session, a deliverable due later in a plan, a booking that moves an itinerary - the later step's live artifacts are rebuilt in the same pass: the block it adds, where it sits, and the minutes it moves, worked to the number. A note, a log line or an "open item" that observes the consequence is not the work; the user does not want to discover the landing missing. When the fit is a genuine choice, put it to him as a short decision before the build, not as an inferred cut.
 
+A date or plan he states is the fixed point, and a booking it contradicts is the job it creates: name the booking, its reference and the date it must move to, and put it first in any list of open jobs. Writing the booking as a limit on the plan ("the 26 February end of the window only works if you move that flight earlier") inverts the two, and a job list built from the open markers alone misses every booking his new plan broke. Every booking the new date touches is checked, beyond the row he named (failure 271).
+
 Failure mode, 2026-10-09: the S4 homework's Monday presentations (2 people per team, 1 minute each) were filed into S4's script, sheet and feedback, and the fact that S5 had no slot for them sat as an open item. The user: "i expected you to think about the consequences it has on the script and runsheet for s5. you didn't at all, that's terrible! you must have realized: the homework presentations will take a long time, so they must be before the jtbd lecture and much longer 20min. I also must conceive a new and short warmup. maybe as as part of the welcome which will extend to 10min."
 
 Neighbours: rules 72 and 77.
 
-Evidence: the entry "Evidence for rule 126" in socrates `agent/failures.md`.
+Evidence: failure 271, and the entry "Evidence for rule 126" in socrates `agent/failures.md`.
 
 ### 127. Shared attributes become a table, and a summary relates its parts
 

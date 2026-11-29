@@ -20,6 +20,15 @@ Usage:
   reply_gate.py --opencode          opencode plugin: {"session", "parent", "messages"} on stdin
   reply_gate.py [--strict] FILE | - a draft by hand: the text in a file or on stdin
 
+The gate also checks length against the turn's message (core 1, RULES.md 21):
+a message of PROMPT_MAX_WORDS or fewer with no word that asks for depth
+(DEPTH: explain, why, research, options, list, all, a plan, a draft) asks one
+thing, and a reply to it past REPLY_MAX_WORDS goes back with the instruction
+to send the answer in one or two sentences. A message of CONTINUATION_WORDS
+or fewer ("go on", "yes do it") is read with the request before it. Replayed
+on 142 DeepSeek turns whose request is that short (2026-11-29, failure 270),
+it sends 46 back.
+
 A reply with a flag is sent back once, and the agent posts it again, rewritten.
 Claude Code gets {"decision": "block"} with the hits as the reason. The
 opencode run exits 2 and prints {"text", "metadata"}, the prompt the plugin
@@ -48,6 +57,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -64,6 +74,17 @@ MAX_LISTED = 12
 MARK = "agentkit.reply-gate"
 CLAIM_DAYS = 30
 # opencode messages that sit inside or after a turn without being a turn's input.
+# The length check: a message this short that asks for no depth asks one thing.
+PROMPT_MAX_WORDS = 60
+REPLY_MAX_WORDS = 120
+# "go on", "yes do it": a message this short continues the request before it.
+CONTINUATION_WORDS = 4
+DEPTH = re.compile(
+    r"\b(?:research\w*|explain\w*|why|how (?:does|do|did|can|could|should|would|to|is|are)|analy[sz]\w*|"
+    r"compar\w*|options?|list\w*|plan\w*|all|every\w*|detail\w*|thorough\w*|extensive\w*|"
+    r"investigat\w*|prompt\w*|write|draft\w*|summar\w*|find|search\w*|show|links?|table|"
+    r"step by step|walk me)\b", re.I)
+REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 BOOKKEEPING = {"idle", "system", "agent-switched", "model-switched", "agent-selected",
                "model-selected", "location-switched"}
 
@@ -140,6 +161,62 @@ def reply_from_opencode(messages: list[dict]) -> tuple[str, str, bool] | None:
     return mid, "\n\n".join(reversed(texts)), second
 
 
+def turn_prompt(texts: list[str]) -> str | None:
+    """The request a turn answers, from the user's messages newest first: the
+    last one, with the one before it when the last only continues it."""
+    if not texts:
+        return None
+    if len(texts[0].split()) <= CONTINUATION_WORDS and len(texts) > 1:
+        return texts[1] + "\n" + texts[0]
+    return texts[0]
+
+
+def prompt_from_transcript(path: str) -> str | None:
+    """The message Chaehan typed for the turn in a Claude Code transcript: the
+    last user entry with text, tool results and meta entries left out."""
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return None
+    texts: list[str] = []
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if entry.get("type") != "user" or entry.get("isSidechain") or entry.get("isMeta"):
+            continue
+        content = (entry.get("message") or {}).get("content")
+        if isinstance(content, list):
+            content = "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+        text = REMINDER.sub("", content or "").strip()
+        if text:
+            texts.append(text)
+            if len(texts) == 2:
+                break
+    return turn_prompt(texts)
+
+
+def prompt_from_opencode(messages: list[dict]) -> str | None:
+    """The request of the turn in an opencode session; the gate's own prompts
+    are not Chaehan's messages."""
+    texts = [m.get("text") or "" for m in reversed(messages)
+             if m.get("type") == "user" and not (m.get("metadata") or {}).get(MARK)]
+    return turn_prompt([t for t in texts if t.strip()][:2])
+
+
+def length_hit(prompt: str | None, text: str) -> tuple[int, int] | None:
+    """(the message's words, the reply's words) when a message that asks one
+    thing got a reply past REPLY_MAX_WORDS; a slash command is a task, not a
+    question, and sets no length."""
+    if not prompt or prompt.lstrip().startswith("/") or "<command-name>" in prompt:
+        return None
+    asked, said = len(prompt.split()), len(text.split())
+    if asked > PROMPT_MAX_WORDS or DEPTH.search(prompt) or said <= REPLY_MAX_WORDS:
+        return None
+    return asked, said
+
+
 def claim(message_id: str) -> bool:
     """True for the one run, in any plugin instance, that claims this reply."""
     folder = LOG.parent / "claims"
@@ -190,13 +267,22 @@ def blocks(hits, strict: bool) -> bool:
     return any(level == "flag" or strict for _l, level, _m, _f in hits)
 
 
-def reason(hits, text: str) -> str:
+def reason(hits, text: str, long: tuple[int, int] | None = None) -> str:
     lines = text.splitlines()
     rows = []
     for lineno, level, match, fix in hits[:MAX_LISTED]:
         where = lines[lineno - 1].strip()[:90] if 0 < lineno <= len(lines) else ""
         rows.append(f"- line {lineno}, {level} '{match}': {fix}. The line: \"{where}\"")
     more = f"\n- and {len(hits) - MAX_LISTED} more" if len(hits) > MAX_LISTED else ""
+    if long:
+        asked, said = long
+        listed = ("\nRewrite any of these lines that survive the cut:\n" + "\n".join(rows) + more) if rows else ""
+        return ("The reply gate (agentkit scripts/reply_gate.py, core 1) found that the reply runs "
+                f"{said} words for a message of {asked} words that asks one thing. "
+                "Send it again as one or two sentences: the answer with its decisive number, then the "
+                "consequence Chaehan could not deduce. The research, the branches and anything already "
+                "written to a file stay out; name a file or a commit inside the sentence. "
+                "Open with the answer itself and say nothing about the rewrite." + listed)
     return ("The reply gate (agentkit scripts/reply_gate.py, core 4) found these in the reply you just sent:\n"
             + "\n".join(rows) + more +
             "\nSend the reply again, whole, with each of these lines rewritten and every fact kept. "
@@ -212,16 +298,17 @@ def log(record: dict) -> None:
         pass
 
 
-def gate(text: str, record: dict, strict: bool, second_pass: bool) -> str | None:
+def gate(text: str, record: dict, strict: bool, second_pass: bool, prompt: str | None = None) -> str | None:
     """One harness run on one reply: logged, and the reason when it goes back."""
     if second_pass:
         record["second_pass"] = True
     hits = check(text)
+    long = length_hit(prompt, text)
     record.update(words=len(text.split()), flags=sum(h[1] == "flag" for h in hits),
-                  warns=sum(h[1] == "warn" for h in hits))
-    record["blocked"] = bool(text.strip()) and blocks(hits, strict) and not second_pass
+                  warns=sum(h[1] == "warn" for h in hits), length=bool(long))
+    record["blocked"] = bool(text.strip()) and (blocks(hits, strict) or bool(long)) and not second_pass
     log(record)
-    return reason(hits, text) if record["blocked"] else None
+    return reason(hits, text, long) if record["blocked"] else None
 
 
 def _record(harness: str) -> dict:
@@ -236,7 +323,8 @@ def claude_stop(strict: bool) -> int:
         text = data.get("last_assistant_message")
         if not isinstance(text, str) or not text.strip():
             text = reply_from_transcript(data.get("transcript_path", ""))
-        back = gate(text, record, strict, bool(data.get("stop_hook_active")))
+        prompt = prompt_from_transcript(data.get("transcript_path", ""))
+        back = gate(text, record, strict, bool(data.get("stop_hook_active")), prompt)
         if back:
             print(json.dumps({"decision": "block", "reason": back}))
         return 0
@@ -262,7 +350,7 @@ def opencode_turn(strict: bool) -> int:
         prune_claims()
         if not claim(mid):
             return 0
-        back = gate(text, record, strict, second)
+        back = gate(text, record, strict, second, prompt_from_opencode(data.get("messages") or []))
         if back:
             print(json.dumps({"text": back, "metadata": {MARK: {"for": mid}}}, ensure_ascii=False))
             return 2

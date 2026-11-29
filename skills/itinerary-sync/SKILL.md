@@ -69,6 +69,12 @@ Chaehan's rules, 2026-11-07, which the script applies:
 5. **Report to Chaehan** from the returned report (also `report.md` beside `events.json`): what
    changed in each record. Ask each line under "Ask Chaehan" with the question tool. Pass on each
    line under "Notes", such as row prose that still names an old date; that prose is his to change.
+   A date or window he gives is the plan, and a booked flight, hotel or lease it contradicts is a
+   job: name the booking with its reference and the date it must move to ("you must rebook the
+   2027-03-01 Melbourne to Osaka flight on MZ33K4 into the window you gave"), put it first
+   in the report and in any later list of open jobs, and ask only whether he has picked the date.
+   Check every booking his new date touches, beyond the row he named: an earlier Seoul return
+   moves the Osaka arrival, so the Melbourne flight before it moves too (failure 271).
 6. **Commit and push** `memory/travel.md` and `memory/travelitinerary.csv` by filename (rule 3).
 
 ## Outside opencode

@@ -75,6 +75,8 @@ def test_a_date_never_moves_a_booked_row(tmp_path):
     booked[G27] = NOTES[G27].replace("<td>2027-03-25</td>", "<td>2027-03-25 THU ✅</td>")
     p = plan(tmp_path, [{"kind": "dates", "city": "Seoul", "date": "2027-03-16"}], booked)
     assert p.asks and not p.ops(p.notes[2027])
+    # his date is the plan, so the booking that contradicts it is a job to rebook (failure 271)
+    assert any("rebook" in a and "2027-03-16" in a for a in p.asks)
     assert [str(r.date) for r in p.csv_rows if r.city == "Seoul"] == ["2027-03-25"]
 
 

@@ -451,8 +451,9 @@ class Plan:
                 self.asks.append(f"{label}: lands {t.date} in {t.city}, but the booked {prow.city} row starts "
                                  f"{prow.date}; the row keeps its date, ask Chaehan which is right")
             if t.kind == "dates" and booked and prow.date != t.date:
-                self.asks.append(f"Chaehan's date {t.date} for {t.city} differs from the booked row {prow.date}; "
-                                 "the row keeps its booked date, ask him")
+                self.asks.append(f"Chaehan's date {t.date} for {t.city} contradicts the booking behind the row "
+                                 f"dated {prow.date}: his date is the plan, so the booking is a job to rebook "
+                                 f"to {t.date}; the row keeps its booked date until the rebooking is made")
             self.apply_csv(t, move)
             self.apply_md(t, move, label)
             for n in self.notes_for(t.date):
