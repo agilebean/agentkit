@@ -35,6 +35,7 @@ STAY = {"hotel": "Hotel ✅", "apartment": "Apt ✅"}
 KINDS = set(TRANSPORT) | set(STAY) | {"car", "dates"}
 DEFAULT_RATE = 1.17  # $/€, the rate in Chaehan's 2026 itinerary header
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+WINDOW = re.compile(r"(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 GREEN = "color:rgb(24, 168, 65);--inversion-type-color:simple;"
@@ -49,6 +50,24 @@ GENERIC = {"hotel", "the", "le", "la", "el", "apartment", "apartments", "hostal"
 
 def day(s: str) -> dt.date:
     return dt.date.fromisoformat(s)
+
+
+def span(s: str) -> tuple[dt.date, dt.date]:
+    """A day as (day, day), or an open date as (first day, last day): '2027-02-25 to 2027-03-05'."""
+    t = (s or "").strip()
+    m = WINDOW.fullmatch(t)
+    if m:
+        return day(m.group(1)), day(m.group(2))
+    if DATE.fullmatch(t):
+        d = day(t)
+        return d, d
+    raise ValueError(s)
+
+
+def window(s: str) -> str | None:
+    """The day-window form of a date text, or None for a single day."""
+    first, last = span(s)
+    return None if first == last else f"{first} to {last}"
 
 
 def norm(city: str) -> str:
@@ -84,13 +103,23 @@ def validate(data: dict) -> list[str]:
                             "(arrive is the local landing day, the day after depart for an overnight flight); "
                             "if the source does not give it, ask Chaehan")
         for f in ("date", "depart", "arrive", "checkin", "checkout"):
-            if e.get(f):
-                try:
-                    d = day(e[f])
-                    if not (today - dt.timedelta(days=500) <= d <= today + dt.timedelta(days=900)):
-                        errs.append(f"{p}: {f} {e[f]} is outside the planning window")
-                except ValueError:
-                    errs.append(f"{p}: {f} must be YYYY-MM-DD, not {e[f]!r}")
+            if not e.get(f):
+                continue
+            try:
+                first, last = span(str(e[f]))
+            except ValueError:
+                errs.append(f"{p}: {f} must be YYYY-MM-DD, not {e[f]!r}")
+                continue
+            if f == "date" and k == "dates":
+                if last < first:
+                    errs.append(f"{p}: date {e[f]} ends before it starts; a window runs first day to last day")
+                    continue
+            elif str(e[f]).strip() != str(first):
+                errs.append(f"{p}: {f} must be a single YYYY-MM-DD, not {e[f]!r}")
+                continue
+            if not all(today - dt.timedelta(days=500) <= d <= today + dt.timedelta(days=900)
+                       for d in (first, last)):
+                errs.append(f"{p}: {f} {e[f]} is outside the planning window")
         if e.get("depart") and e.get("arrive") and DATE.fullmatch(e["depart"]) and DATE.fullmatch(e["arrive"]) \
                 and day(e["arrive"]) < day(e["depart"]):
             errs.append(f"{p}: arrive {e['arrive']} is before depart {e['depart']}")
@@ -128,6 +157,10 @@ class Target:
     nights: int | None = None
     price: float | None = None  # this event's share in its own currency
     currency: str | None = None
+    window: str | None = None  # an open date: '2027-02-25 to 2027-03-05'
+
+    def stamp(self) -> str:
+        return self.window or str(self.date)
 
 
 def fx_to_eur(amount: float, cur: str) -> float | None:
@@ -174,7 +207,8 @@ def targets(events: list[dict], warn: list[str]) -> list[Target]:
         elif k == "car":
             out.append(Target(date=day(e["checkin"]), city=e["city"], marker="RentalCar ✅", **common))
         else:
-            out.append(Target(date=day(e["date"]), city=e["city"], marker=None, **common))
+            first, _ = span(e["date"])
+            out.append(Target(date=first, city=e["city"], marker=None, window=window(e["date"]), **common))
     out.sort(key=lambda t: t.date)
     return out
 
@@ -183,13 +217,17 @@ def targets(events: list[dict], warn: list[str]) -> list[Target]:
 
 @dataclass
 class Row:
-    date: dt.date
+    date: dt.date  # a window's first day: rows sort and match by it
     city: str
     ref: object  # the record's own handle
     orig_date: dt.date | None = None
     new: bool = False
     changed: bool = False
     nights: int | None = None  # a stay's own length, kept when it ends before the next row
+    window: str | None = None  # the record's own text when the date is open between two days
+
+    def stamp(self) -> str:
+        return self.window or str(self.date)
 
 
 def match(rows: list[Row], t: Target) -> Row | None:
@@ -212,12 +250,13 @@ def load_csv(path: Path) -> list[Row]:
     for line in path.read_text(encoding="utf-8").splitlines()[1:]:
         if line.strip():
             d, c = line.split(",", 1)
-            rows.append(Row(day(d.strip()), c.strip(), None))
+            first, _ = span(d.strip())
+            rows.append(Row(first, c.strip(), None, window=window(d.strip())))
     return rows
 
 
 def dump_csv(rows: list[Row]) -> str:
-    return "date,city\n" + "".join(f"{r.date},{r.city}\n" for r in sorted(rows, key=lambda r: r.date))
+    return "date,city\n" + "".join(f"{r.stamp()},{r.city}\n" for r in sorted(rows, key=lambda r: r.date))
 
 
 # ---------------------------------------------------------------- travel.md schedule tables
@@ -255,8 +294,9 @@ def load_md(lines: list[str]) -> list[MdTable]:
         for n in range(j + 2, k):
             cells = [c.strip() for c in lines[n].strip().strip("|").split("|")]
             cells += [""] * (3 - len(cells))
-            if cells and DATE.fullmatch(cells[0]):
-                rows.append(Row(day(cells[0]), cells[1].split("→")[-1].strip(), cells))
+            if cells and (DATE.fullmatch(cells[0]) or WINDOW.fullmatch(cells[0])):
+                first, _ = span(cells[0])
+                rows.append(Row(first, cells[1].split("→")[-1].strip(), cells, window=window(cells[0])))
         tables.append(MdTable(int(m.group(1)), j, k, lines[j:j + 2], rows))
     return tables
 
@@ -332,12 +372,16 @@ class Note:
             cells = [list(c) for c in CELL.findall(tr)]
             if not cells:
                 continue
-            m = DATE.search(text(cells[0][1]))
+            head = text(cells[0][1])
+            m = DATE.search(head)
             if not m:
                 continue
+            w = WINDOW.search(head)
+            first = span(w.group(0))[0] if w else day(m.group(0))
             city_cell = text(cells[self.col["City"]][1]) if self.col["City"] is not None else ""
             city = re.match(r"\s*([^\d(✅/€$]*)", city_cell).group(1).strip(" ,") or city_cell
-            self.rows.append(Row(day(m.group(0)), city, NoteRow(tr, cells), orig_date=day(m.group(0))))
+            self.rows.append(Row(first, city, NoteRow(tr, cells), orig_date=first,
+                                 window=window(w.group(0)) if w else None))
         self.inserted: list[tuple[Row, Row | None]] = []  # (new row, anchor row it follows)
         self.added_eur: list[int] = []
         h2 = H2.search(enml)
@@ -360,12 +404,12 @@ def divs(inner: str) -> str:
     return inner if "<div" in inner else f"<div>{inner}</div>"
 
 
-def set_date(cell: list[str], new: dt.date) -> None:
-    wd = WEEKDAYS[new.weekday()]
-    inner = cell[1]
-    pat = re.compile(r"\d{4}-\d{2}-\d{2}(?:\s*(?:MON|TUE|WED|THU|FRI|SAT|SUN)\b)?")
-    inner = pat.sub(f"{new} {wd}", inner, count=1)
-    cell[1] = inner
+def set_date(cell: list[str], new: str) -> None:
+    """Write a day and its weekday, or a window's own text, into a date cell."""
+    wd = "" if WINDOW.fullmatch(new) else f" {WEEKDAYS[day(new).weekday()]}"
+    pat = re.compile(r"\d{4}-\d{2}-\d{2}(?:\s+to\s+\d{4}-\d{2}-\d{2})?"
+                     r"(?:\s*(?:MON|TUE|WED|THU|FRI|SAT|SUN)\b)?")
+    cell[1] = pat.sub(new + wd, cell[1], count=1)
 
 
 def add_marker(cell: list[str], marker: str, provider: str | None) -> bool:
@@ -450,10 +494,10 @@ class Plan:
             if booked and prow.date != t.date and t.kind in TRANSPORT:
                 self.asks.append(f"{label}: lands {t.date} in {t.city}, but the booked {prow.city} row starts "
                                  f"{prow.date}; the row keeps its date, ask Chaehan which is right")
-            if t.kind == "dates" and booked and prow.date != t.date:
-                self.asks.append(f"Chaehan's date {t.date} for {t.city} contradicts the booking behind the row "
+            if t.kind == "dates" and booked and not (t.date <= prow.date <= span(t.stamp())[1]):
+                self.asks.append(f"Chaehan's date {t.stamp()} for {t.city} contradicts the booking behind the row "
                                  f"dated {prow.date}: his date is the plan, so the booking is a job to rebook "
-                                 f"to {t.date}; the row keeps its booked date until the rebooking is made")
+                                 f"to {t.stamp()}; the row keeps its booked date until the rebooking is made")
             self.apply_csv(t, move)
             self.apply_md(t, move, label)
             for n in self.notes_for(t.date):
@@ -475,9 +519,9 @@ class Plan:
                 end = t.date + dt.timedelta(days=t.nights)
                 self.asks.append(f"{t.title or t.text or t.city}: the stay ends {end}, before the next row "
                                  f"({nxt}); ask Chaehan where he is from {end}")
-        elif move and r.date != t.date:
-            log.append(f"{r.city} {r.date} -> {t.date}")
-            r.date, r.changed = t.date, True
+        elif move and r.stamp() != t.stamp():
+            log.append(f"{r.city} {r.stamp()} -> {t.stamp()}")
+            r.date, r.window, r.changed = t.date, t.window, True
 
     def apply_md(self, t: Target, move: bool, label: str) -> None:
         log = self.log["travel.md"]
@@ -495,7 +539,8 @@ class Plan:
             nxt = min((x for x in tab.rows if x.date > t.date), key=lambda x: x.date, default=None)
             move_text = f"{prev.city} → {t.city}" if prev else f"→ {t.city}"
             note = f"Booked: {t.title}." if t.title else (t.text or "")
-            tab.rows.append(Row(t.date, t.city, [str(t.date), move_text, note], new=True, changed=True))
+            tab.rows.append(Row(t.date, t.city, [t.stamp(), move_text, note], new=True, changed=True,
+                                window=t.window))
             if nxt is not None and prev is not None and "→" in nxt.ref[1]:
                 a, b = nxt.ref[1].split("→", 1)
                 if same_city(a, prev.city):
@@ -503,10 +548,10 @@ class Plan:
                     nxt.changed = True
             log.append(f"added {t.date} {move_text}")
             return
-        if move and r.date != t.date:
-            log.append(f"{r.city} {r.date} -> {t.date}")
-            r.date, r.changed = t.date, True
-            r.ref[0] = str(t.date)
+        if move and r.stamp() != t.stamp():
+            log.append(f"{r.city} {r.stamp()} -> {t.stamp()}")
+            r.date, r.window, r.changed = t.date, t.window, True
+            r.ref[0] = t.stamp()
         if t.title and t.title not in r.ref[2]:
             head = r.ref[2].rstrip()
             if head and not head.endswith((".", "!", "?")):
@@ -525,10 +570,10 @@ class Plan:
             anchor = max((x for x in n.rows if x.date < t.date), key=lambda x: x.date, default=None)
             r = self.new_note_row(n, t, anchor)
             log.append(f"added row {t.date} {t.city}")
-        elif move and r.date != t.date:
-            set_date(r.ref.cells[0], t.date)
-            log.append(f"{r.city} {r.date} -> {t.date}")
-            r.date, r.changed = t.date, True
+        elif move and r.stamp() != t.stamp():
+            set_date(r.ref.cells[0], t.stamp())
+            log.append(f"{r.city} {r.stamp()} -> {t.stamp()}")
+            r.date, r.window, r.changed = t.date, t.window, True
             for row in (r, self.prev_row(n, r)):
                 if row is not None:
                     det = n.cell(row, "Details")
@@ -573,7 +618,7 @@ class Plan:
                 r.changed = True
                 log.append(f"{r.city} {r.date}: €{eur}" + (f" ({line})" if line else ""))
         if r.changed and not re.search(r"\b(?:MON|TUE|WED|THU|FRI|SAT|SUN)\b", text(cells[0][1])):
-            set_date(cells[0], r.date)
+            set_date(cells[0], r.stamp())
 
     def prev_row(self, n: Note, r: Row) -> Row | None:
         return max((x for x in n.rows if x.date < r.date), key=lambda x: x.date, default=None)
@@ -581,8 +626,8 @@ class Plan:
     def new_note_row(self, n: Note, t: Target, anchor: Row | None) -> Row:
         model = (anchor or n.rows[0]).ref.cells
         cells = [[c[0], "", c[2]] for c in model]
-        wd = WEEKDAYS[t.date.weekday()]
-        cells[0][1] = f"<div>{t.date} {wd}</div>"
+        wd = "" if t.window else f" {WEEKDAYS[t.date.weekday()]}"
+        cells[0][1] = f"<div>{t.stamp()}{wd}</div>"
         if n.col["City"] is not None:
             tok = f" {nights_token(t.nights)}" if t.nights else ""
             cells[n.col["City"]][1] = f"<div>{html.escape(t.city)}{tok}</div>"

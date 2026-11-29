@@ -107,6 +107,58 @@ def test_a_new_city_inserts_a_row_and_a_second_run_changes_nothing(tmp_path):
     assert not p2.ops(p2.notes[2027])
 
 
+def test_a_window_moves_the_unbooked_row_in_all_three_records(tmp_path):
+    win = {"kind": "dates", "city": "Osaka", "date": "2027-02-25 to 2027-03-05"}
+    p = plan(tmp_path, [win])
+    after = applied(p, p.notes[2027])
+    assert "2027-02-25 to 2027-03-05" in after
+    assert "<td>2027-02-25 to 2027-03-05</td>" in after  # the window text, no weekday
+    assert [r.stamp() for r in p.csv_rows if r.city == "Osaka"] == ["2027-02-25 to 2027-03-05"]
+    p.write_local()
+    md_file = tmp_path / "memory" / "travel.md"
+    md = md_file.read_text()
+    assert "| 2027-02-25 to 2027-03-05 | Melbourne → Osaka |" in md
+    assert "| 2027-03-01 |" not in md
+    p2 = its.Plan([win], tmp_path, {G26: NOTES[G26], G27: after})
+    p2.run()
+    assert not p2.ops(p2.notes[2027])
+    assert [r.stamp() for r in p2.csv_rows if r.city == "Osaka"] == ["2027-02-25 to 2027-03-05"]
+    p2.write_local()
+    assert md_file.read_text() == md
+
+
+def test_the_csv_holds_a_window_and_writes_it_back_unchanged(tmp_path):
+    csv = ("date,city\n2026-12-04,Osaka\n2026-12-12,Melbourne\n"
+           "2027-02-25 to 2027-03-05,Osaka\n2027-02-26 to 2027-03-05,Seoul\n2027-06-15,Valencia\n")
+    f = tmp_path / "travelitinerary.csv"
+    f.write_text(csv)
+    assert its.dump_csv(its.load_csv(f)) == csv
+
+
+def test_a_window_around_a_booked_day_asks_nothing_and_one_past_it_asks_for_the_rebooking(tmp_path):
+    booked = dict(NOTES)
+    booked[G27] = NOTES[G27].replace("<td>2027-03-25</td>", "<td>2027-03-25 THU ✅</td>")
+    around = {"kind": "dates", "city": "Seoul", "date": "2027-03-20 to 2027-03-30"}
+    base = repo(tmp_path)
+    p = its.Plan([around], base, dict(booked))
+    p.run()
+    assert not p.asks and not p.ops(p.notes[2027])
+    assert [r.stamp() for r in p.csv_rows if r.city == "Seoul"] == ["2027-03-25"]
+    past = {"kind": "dates", "city": "Seoul", "date": "2027-03-10 to 2027-03-15"}
+    p = its.Plan([past], base, dict(booked))
+    p.run()
+    assert any("rebook" in a and "2027-03-10 to 2027-03-15" in a for a in p.asks)
+    assert not p.ops(p.notes[2027])
+    assert [r.stamp() for r in p.csv_rows if r.city == "Seoul"] == ["2027-03-25"]
+
+
+def test_a_date_may_be_a_window_and_a_reversed_window_is_refused():
+    ok = {"events": [{"kind": "dates", "city": "Osaka", "date": "2027-02-25 to 2027-03-05"}]}
+    bad = {"events": [{"kind": "dates", "city": "Osaka", "date": "2027-03-05 to 2027-02-25"}]}
+    assert its.validate(ok) == []
+    assert its.validate(bad)
+
+
 def test_a_missing_landing_day_is_refused():
     bad = dict(FLIGHT, arrive=None)
     assert any("arrive" in e for e in its.validate({"events": [bad]}))
