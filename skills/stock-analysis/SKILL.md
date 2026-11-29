@@ -139,7 +139,7 @@ untouched (RULES.md 31). Sections in this order:
    `reference.md`.
 
 Before the draft, read RULES.md's "The principle of parsimony", rule 19 and
-rule 127 (line ranges in `rules.index.md`): a Summary sentence that names no
+rule 127 (`grep -n '^### ' RULES.md` finds them): a Summary sentence that names no
 decision moves below, and a score uses only the columns of its table. Wording
 follows `agentkit/AGENTS.md` core 1 and 4: spell out P/E, EBITDA, R&D and
 every other abbreviation once; dates YYYY-MM-DD; no thousand separators. Run
