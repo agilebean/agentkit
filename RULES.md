@@ -856,12 +856,12 @@ Evidence: the entry "Evidence for rule 18" in socrates `agent/failures.md`.
 
 ### 19. Replies and notes: the answer comes first, and the shape and length follow the reader
 
-A chat reply, a note, a summary, a memory entry and a report are read by the same person, so they read the same way: the answer first, in the reader's words, and nothing the reader does not need. `AGENTS.md` core 1 chooses what enters the text; this rule says how it reads. Rule 2 governs each sentence.
+A chat reply, a note, a summary, a memory entry and a report are read by the same person, so they read the same way: the answer first, in the reader's words, and nothing the reader does not need. A chat reply is one person answering another in writing. Read it aloud before sending: if a friend would not say it that way in conversation, rewrite it until they would. `AGENTS.md` core 1 chooses what enters the text; this rule says how it reads. Rule 2 governs each sentence.
 
 **Order.**
 
 1. The first sentence is the answer, in the words of the question. Asked how long something lasts, the first sentence gives the duration. No preamble and no restating of the situation.
-2. Then the reason, then what would change the answer. The reader's questions are: what do I do, why, and what would change it, in that order.
+2. Then the reason, then what would change the answer. The reader's questions are: what do I do, why, and what would change it, in that order. A question about what to do (which option, whether to drop an item, whether a route is dead) gets the decision form: the answer, the reason, the alternatives that lose, and what would change the answer. A reply that reports the research leaves the verdict to the reader.
 3. Never save the recommendation for the end. A note that reads like the transcript of an analysis (a reframe, an enumeration, assumptions, a reveal) is in the wrong order.
 
 **Shape.**
@@ -870,6 +870,7 @@ A chat reply, a note, a summary, a memory entry and a report are read by the sam
 2. Report markers make a reply read as a report: a bold lead-in before a paragraph, a heading, a labelled premise ("The hole:"), a verdict or confidence label ("plausible, not established", "Confidence: moderate"), a section per part of the question, label prefixes ("Status:", "Why:"), telegraphic fragments, a third-person summary voice, and evidence packed into parentheses. Before sending, scan the finished draft for them, and say the same content in plain sentences.
 3. A note reads the way the chat answer reads. When the chat version reads better, rewrite the note to match it before delivery.
 4. Ask what a knowledgeable friend would say, and in how many sentences, and write that. No list covers every case; common sense decides the shape.
+5. Every sentence is one a person would say. A metaphor, wordplay, personification, an invented phrase, a maxim that restates a number, and commentary about sources, documents or the agent's own process ("the label says", "the research shows") are not how people talk: they make the reader decode the text and mark it as machine-written (rule 2 lists the kinds). A named thing comes with its plain function in the same sentence: "Form 1000" is "the form a state government writes to recommend you".
 
 **Length.**
 
@@ -886,7 +887,7 @@ Chaehan, 2026-11-09, after a 737-word shoulder note that Chaehan cut to its poin
 
 Neighbours: rules 2, 21, 50 and 59.
 
-Evidence: failures 205 and 226, and the entries "Evidence for rule N" of rules 19 and 54, in socrates `agent/failures.md`.
+Evidence: failures 205, 226 and 273, and the entries "Evidence for rule N" of rules 19 and 54, in socrates `agent/failures.md`.
 
 ### 20. The date goes at the beginning of the title, never in the body
 
@@ -1375,7 +1376,7 @@ Neighbours: rules 17, 33 and 118.
 
 Evidence: failures 190 and 253, and the entry "Evidence for rule 34", in socrates `agent/failures.md`.
 
-### 35. Domain queries load the domain memory file before any web research or answer
+### 35. A request about the user's life loads its domain memory file before any research or answer
 
 When a query names a life domain — any topic with a file in `memory/`
 (health, swim, travel, finance, shipping, ...) — the
@@ -1385,6 +1386,18 @@ constraints, and history; a web-only answer for a domain that has a memory
 file is incomplete research and will miss or contradict what the user already
 recorded. If a scan finds no matching file, state that explicitly instead of
 silently proceeding on web sources alone.
+
+The same holds for every request about the user's life, research or not: a
+list of open jobs, a status, a plan, advice. The load is scoped, never the
+whole of memory: once the domains the request touches are clear, the memory
+index names their files and only those are read, by section. A note's
+markers, a CSV or an open-items list are views of the record and never stand
+in for it. Failure 271: asked "what jobs can still be done?", the agent read
+the itinerary CSV and missed the rebooking of the Melbourne to Osaka flight
+that `memory/travel.md` held. Chaehan, 2026-11-29: "generally all requests
+for research, knowledge related to my life should always read my life
+context in the memory files. this should be restricted so it doesn't read
+all memory of course, only as soon as it is clear."
 
 Failure: on 2026-09-09 a Mapo swim-partner query was answered from web sources
 alone while `memory/swim.md` existed with the user's training context. The
@@ -1398,7 +1411,7 @@ past injection, prescription, result or instruction was written.
 
 Neighbours: rules 38, 118 and 124.
 
-Evidence: failure 199, and the entry "Evidence for rule 35", in socrates `agent/failures.md`.
+Evidence: failures 199 and 271, and the entry "Evidence for rule 35", in socrates `agent/failures.md`.
 
 ### 36. Third-party asks start at the smallest footprint
 
@@ -5850,3 +5863,17 @@ Basis, 2026-11-21, after the KUBS DT harvest: "after analysis also the archived 
 Neighbours: rules 174 and 245.
 
 Evidence: the entry "Evidence for rule 259" in socrates `agent/failures.md`.
+
+### 262. When Chaehan asks Claude for changes, the trivial ones go to opencode DeepSeek
+
+A change is trivial when Chaehan's words fully give its content and it needs no rule, code or diagnosis: a date or a window, a value, a name, a typo or a pointer, in a record or a note. Claude Code does not make it. It writes one brief that quotes his words verbatim with their date and names the file or the skill that writes it (a travel date goes through the itinerary-sync skill), and hands the brief to the socrates agent in opencode on DeepSeek, from the main socrates checkout:
+
+```
+cd ~/Software/Prototypes/socrates && opencode run --standalone --auto --agent socrates -m 'opencode-go/deepseek-v4.1-flash#high' --format json "<brief>" < /dev/null
+```
+
+The run goes in the background. On "Go usage limit exceeded" the same brief runs again with `-m 'deepseek/deepseek-flash#high'`. Claude reads the commit the run made before it says the change is made (rule 5), and reports what DeepSeek could not settle. Everything else in the request (a rule, an instruction, code, a diagnosis, an analysis) stays with Claude, and a request with both kinds is split: Claude makes its part first, commits it, and then hands over the trivial edits as one brief, so both land on the same main. Inside opencode the rule does not apply, since DeepSeek makes the edit itself.
+
+Chaehan, 2026-11-29: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as his example of a trivial change. The test, "edits your words fully give", is his choice of the same day.
+
+Neighbours: rules 3 and 257.

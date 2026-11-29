@@ -68,5 +68,5 @@ that grows a judgement goes in the skill it belongs to.
 - The design of code a skill calls: that project's own `README.md`, in the repo
   the code lives in.
 - A fact about Chaehan: `memory/` in socrates, in the topic file it belongs to.
-- A rule that binds every agent: `RULES.md` and `rules.index.md`, never a
+- A rule that binds every agent: `RULES.md`, never a
   memory file and never a skill.
