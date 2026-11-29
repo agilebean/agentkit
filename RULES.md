@@ -5864,16 +5864,18 @@ Neighbours: rules 174 and 245.
 
 Evidence: the entry "Evidence for rule 259" in socrates `agent/failures.md`.
 
-### 262. When Chaehan asks Claude for changes, the trivial ones go to opencode DeepSeek
+### 262. When Chaehan asks Claude for changes, code and trivial edits go to opencode DeepSeek
 
-A change is trivial when Chaehan's words fully give its content and it needs no rule, code or diagnosis: a date or a window, a value, a name, a typo or a pointer, in a record or a note. Claude Code does not make it. It writes one brief that quotes his words verbatim with their date and names the file or the skill that writes it (a travel date goes through the itinerary-sync skill), and hands the brief to the socrates agent in opencode on DeepSeek, from the main socrates checkout:
+Two kinds of change go to the socrates agent in opencode on DeepSeek, never made by Claude Code itself. A code implementation: a script, a test, a fix, a feature, once the diagnosis says what is wrong. A trivial edit: one whose content Chaehan's words fully give and that needs no rule or diagnosis, such as a date or a window, a value, a name, a typo or a pointer in a record or a note. Claude keeps the diagnosis, the design of a rule or an instruction, the analysis, the brief and the check.
+
+The brief names the files, Chaehan's words verbatim with their date, and the skill that writes the record (a travel date goes through the itinerary-sync skill). For code it also names the defect with the input that shows it, the test that must fail before the fix and pass after it, and the suite to run, and it says to commit and push by filename. Claude hands it over from the main socrates checkout:
 
 ```
 cd ~/Software/Prototypes/socrates && opencode run --standalone --auto --agent socrates -m 'opencode-go/deepseek-v4.1-flash#high' --format json "<brief>" < /dev/null
 ```
 
-The run goes in the background. On "Go usage limit exceeded" the same brief runs again with `-m 'deepseek/deepseek-flash#high'`. Claude reads the commit the run made before it says the change is made (rule 5), and reports what DeepSeek could not settle. Everything else in the request (a rule, an instruction, code, a diagnosis, an analysis) stays with Claude, and a request with both kinds is split: Claude makes its part first, commits it, and then hands over the trivial edits as one brief, so both land on the same main. Inside opencode the rule does not apply, since DeepSeek makes the edit itself.
+The run goes in the background. On "Go usage limit exceeded" the same brief runs again with `-m 'deepseek/deepseek-flash#high'`. Before Claude says the change is made, it reads the commit and, for code, runs the tests itself (rule 5), and it reports what DeepSeek could not settle. A request with both kinds is split: Claude makes its part first, commits it, and then hands over the rest as one brief, so both land on the same main. Inside opencode the rule does not apply, since DeepSeek makes the change itself.
 
-Chaehan, 2026-11-29: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as his example of a trivial change. The test, "edits your words fully give", is his choice of the same day.
+Chaehan, 2026-11-29: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as his example; the test "edits your words fully give" is his choice of the same day. The first version kept code with Claude, and he widened it the same day: "fix that you should always use opencode deepseek for code implementations and simple changes like that" (failure 274).
 
 Neighbours: rules 3 and 257.
