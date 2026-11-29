@@ -4199,6 +4199,15 @@ Never copy the file and edit the copy. A copy is not reuse, whatever percentage
 survives the edit: it is two programs that will disagree within a month, and the
 check that protects the original protects nothing in the copy.
 
+Claude Code and opencode are two callers of one program, never two programs.
+Neither loads the other's hooks or plugins, so a behaviour both need gets one
+trigger per harness, and the trigger holds only what needs that harness's API:
+the event it listens for, the read of the session, the send of the result. Every
+decision (what is read, what is left alone, the check, the retry, the log) lives
+once, in the shared script both triggers call. A report of a new trigger names
+it as a caller of the shared code ("opencode now calls the same gate"), so the
+reader never takes it for a second copy.
+
 Reuse is measured on code. Colours, type sizes and page geometry are a project's
 design data and are meant to differ. The engine that draws them is not.
 
@@ -4215,11 +4224,13 @@ has to ask whether it exists.
 
 Instruction basis: 2026-10-20, the finance deck. Chaehan: "i don't want to copy -
 no duplicate code anywhere ever, this should be common sense!!!" and "we need to
-increase the reuse rate, i had hoped for 90%".
+increase the reuse rate, i had hoped for 90%". 2026-11-29, the reply gate: "i
+have strongly requested that you claude use the same config as opencode and
+never do any duplication!"
 
 Neighbours: rules 12 and 203.
 
-Evidence: failure 91, and the entry "Evidence for rule 196", in socrates `agent/failures.md`.
+Evidence: failures 91 and 269, and the entry "Evidence for rule 196", in socrates `agent/failures.md`.
 
 ### 197. A stated plan is applied, and a variant of a live element is not a new element
 

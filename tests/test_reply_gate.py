@@ -1,7 +1,9 @@
 """The reply gate (scripts/reply_gate.py): core 4's check, run by the harness.
 
-The contract: the reply is the assistant's text after the turn's last tool
-call; a flag blocks once and a second pass never does; a warn blocks only in
+The contract, the same for both harnesses: the reply is the assistant's text
+after the turn's last tool call; a subagent's reply is left alone; a flag sends
+the reply back once and a second pass never goes back; one opencode reply is
+gated once however many plugin instances see its turn end; a warn blocks only in
 strict mode; code fences and quotes are not read; an error lets the reply go.
 """
 from __future__ import annotations
@@ -9,6 +11,8 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
+import time
 from pathlib import Path
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "reply_gate.py"
@@ -93,30 +97,77 @@ def test_fences_and_quotes_are_not_read(tmp_path) -> None:
     assert gate.main([str(p)]) == 0
 
 
-def _run_harness(monkeypatch, capsys, tmp_path, text: str, *flags: str) -> tuple[int, str, dict]:
+def _said(mid, text):
+    return {"id": mid, "type": "assistant", "content": [{"type": "text", "text": text}]}
+
+
+def _tool(mid):
+    return {"id": mid, "type": "assistant", "content": [{"type": "tool"}]}
+
+
+def _user(mid, text, metadata=None):
+    return {"id": mid, "type": "user", "text": text, "metadata": metadata or {}}
+
+
+def _run_opencode(monkeypatch, capsys, tmp_path, messages, parent=None) -> tuple[int, str, list]:
     monkeypatch.setattr(gate, "LOG", tmp_path / "log.jsonl")
-    monkeypatch.setattr("sys.stdin", io.StringIO(text))
-    code = gate.main(["--harness", "opencode", "--session", "ses_1", "--message", "msg_1", *flags, "-"])
-    logged = json.loads((tmp_path / "log.jsonl").read_text().splitlines()[-1])
-    return code, capsys.readouterr().out, logged
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"session": "ses_1", "parent": parent, "messages": messages})))
+    code = gate.main(["--opencode"])
+    log = tmp_path / "log.jsonl"
+    records = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    return code, capsys.readouterr().out, records
 
 
-def test_a_harness_run_exits_2_with_the_reason_and_is_logged(monkeypatch, capsys, tmp_path) -> None:
-    code, out, logged = _run_harness(monkeypatch, capsys, tmp_path, BAD)
-    assert code == 2 and "bold lead-in" in out
-    assert logged["harness"] == "opencode" and logged["session"] == "ses_1" and logged["message"] == "msg_1"
-    assert logged["blocked"] is True and logged["flags"] >= 2
+def test_the_opencode_reply_is_the_text_after_the_last_tool_call() -> None:
+    messages = [_user("u1", "Is it due?"), _said("a1", "Checking."), _tool("a2"), _said("a3", GOOD), {"id": "idle", "type": "idle"}]
+    assert gate.reply_from_opencode(messages) == ("a3", GOOD, False)
 
 
-def test_a_harness_run_passes_a_clean_reply(monkeypatch, capsys, tmp_path) -> None:
-    code, out, logged = _run_harness(monkeypatch, capsys, tmp_path, GOOD)
-    assert (code, out) == (0, "") and logged["blocked"] is False and logged["flags"] == 0
+def test_the_answer_to_the_marked_prompt_is_the_second_pass() -> None:
+    messages = [_user("u2", "The reply gate ...", {gate.MARK: {"for": "a3"}}), _tool("a4"), _said("a5", BAD)]
+    assert gate.reply_from_opencode(messages)[2] is True
 
 
-def test_a_harness_second_pass_is_logged_and_never_blocked(monkeypatch, capsys, tmp_path) -> None:
-    code, out, logged = _run_harness(monkeypatch, capsys, tmp_path, BAD, "--second-pass")
-    assert (code, out) == (0, "") and logged["second_pass"] is True and logged["blocked"] is False
-    assert logged["flags"] >= 2
+def test_an_opencode_reply_goes_back_once_with_its_mark(monkeypatch, capsys, tmp_path) -> None:
+    messages = [_user("u1", "Is it due?"), _said("a1", BAD)]
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, messages)
+    assert code == 2
+    back = json.loads(out)
+    assert "bold lead-in" in back["text"] and back["metadata"] == {gate.MARK: {"for": "a1"}}
+    assert records[-1]["harness"] == "opencode" and records[-1]["message"] == "a1" and records[-1]["blocked"] is True
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, messages)
+    assert (code, out, len(records)) == (0, "", 1)
+
+
+def test_the_opencode_rewrite_is_logged_and_never_sent_back(monkeypatch, capsys, tmp_path) -> None:
+    messages = [_user("u1", "Is it due?"), _said("a1", BAD), _user("u2", "The reply gate ...", {gate.MARK: {"for": "a1"}}), _said("a2", BAD)]
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, messages)
+    assert (code, out) == (0, "")
+    assert records[-1]["second_pass"] is True and records[-1]["blocked"] is False and records[-1]["flags"] >= 2
+
+
+def test_a_subagent_and_a_turn_without_text_are_left_alone(monkeypatch, capsys, tmp_path) -> None:
+    assert _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", "x"), _said("a1", BAD)], parent="ses_0") == (0, "", [])
+    assert _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", "x"), _tool("a1")]) == (0, "", [])
+
+
+def test_a_claim_older_than_30_days_is_pruned(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(gate, "LOG", tmp_path / "log.jsonl")
+    claims = tmp_path / "claims"
+    claims.mkdir()
+    (claims / "old").touch()
+    (claims / "new").touch()
+    old = time.time() - 31 * 86400
+    os.utime(claims / "old", (old, old))
+    gate.prune_claims()
+    assert [f.name for f in claims.iterdir()] == ["new"]
+
+
+def test_an_opencode_error_exits_1_and_is_logged(monkeypatch, capsys, tmp_path) -> None:
+    monkeypatch.setattr(gate, "LOG", tmp_path / "log.jsonl")
+    monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
+    assert gate.main(["--opencode"]) == 1
+    assert "error" in json.loads((tmp_path / "log.jsonl").read_text().splitlines()[-1])
 
 
 def test_a_hand_run_on_a_draft_is_not_logged(monkeypatch, tmp_path) -> None:
