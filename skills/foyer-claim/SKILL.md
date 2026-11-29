@@ -32,19 +32,23 @@ so pass `Asia/Seoul`; the timestamps returned are UTC, and 14:31 in the note is
 Each note holds one PDF. `get_note` lists `resources[]` with the hash; take the
 `downloadUrl` from `get_attachment` and download it at once, because the URL
 lives five minutes. Render each page to PNG at 150 dpi with PyMuPDF and read
-it, page by page. The page types are:
+it, page by page. Each page is one of four kinds.
 
-- **Medical receipt** (MEDICAL RECEIPT, 진료비 계산서·영수증): clinic, service date,
-  itemized lines, total, physician and licence, clinic stamp.
-- **Medical certificate** (MEDICAL CERTIFICATION): the diagnosis codes, the
-  treatment given and the proposed treatment. Not every visit produces one.
-- **Prescription** (처방전): the issuing clinic under 발행기관, the prescriber's name
-  and licence, the medicine lines.
-- **Pharmacy statement** (Pharmacy Statement & Receipt (Patient Use), 복약지도,
-  약제비 계산서·영수증): the medicine name, the days supplied and the amount paid.
-  This page does **not** name the prescriber. The clinic comes from the
-  prescription or from the 약제비 계산서's 병원명 line, so pair the pharmacy pages
-  with that clinic and never infer it from the medicine.
+A medical receipt (MEDICAL RECEIPT, 진료비 계산서·영수증) names the clinic, the
+service date, the itemized lines, the total, the physician and licence, and it
+holds the clinic stamp.
+
+A medical certificate (MEDICAL CERTIFICATION) gives the diagnosis codes, the
+treatment given and the proposed treatment. Not every visit produces one.
+
+A prescription (처방전) names the issuing clinic under 발행기관, the prescriber's
+name and licence, and the medicine lines.
+
+A pharmacy statement (Pharmacy Statement & Receipt (Patient Use), 복약지도,
+약제비 계산서·영수증) gives the medicine name, the days supplied and the amount
+paid. This page does not name the prescriber. The clinic comes from the
+prescription or from the 약제비 계산서's 병원명 line, so pair the pharmacy pages
+with that clinic and never infer it from the medicine.
 
 ## Step 3: sort the pages by provider
 
@@ -72,9 +76,9 @@ python3 claim_pdf.py spec.json out.pdf
   "rows": [["Patient", "<NAME>, born <YYYY-MM-DD>"],
            ["Clinic", "<clinic, street address>"],
            ["Physician", "<name, MD (license N)>"]],
-  "invoices": [["Medical receipt, <treatment>", "<YYYY-MM-DD>", "208,700"],
-               ["Pharmacy invoice, <what>", "<YYYY-MM-DD>", "10,000"]],
-  "total": "218,700",
+  "invoices": [["Medical receipt, <treatment>", "<YYYY-MM-DD>", "208700"],
+               ["Pharmacy invoice, <what>", "<YYYY-MM-DD>", "10000"]],
+  "total": "218700",
   "blocks": ["A paragraph on what the invoices cover.",
              "The follow-up paragraph, when a diagnosis is needed:",
              {"codes": [["H04.11", "Dry-eye syndrome"], ...]},
@@ -86,15 +90,17 @@ python3 claim_pdf.py spec.json out.pdf
 The page reads, in this order: the title `PATIENT'S NOTE ON THE ENCLOSED
 INVOICES`, the patient/clinic/physician rows, the invoice table with one row per
 invoice (what it is, its date, its amount), the total in bold, then the
-paragraphs. Amounts keep the separator the receipts use, as in 208,700.
+paragraphs. The spec takes plain digits and the script prints them with the
+separator the receipts use.
 
-One sentence states what the invoices are: one visit, the treatment at the
-clinic and the medicine dispensed the same day, or a prescription whose
-consultation and filling fall on different days. Say which, with both dates.
+Write one sentence that says what the invoices cover. It is either one visit,
+with the treatment at the clinic and the medicine dispensed the same day, or a
+prescription whose consultation and filling fall on different days. Give both
+dates.
 
-**When the visit has no certificate of its own**, take the diagnosis from the
-provider's previous claim, which is the same clinic's earlier certificate, and
-write the paragraph that says this invoice is a follow-up of that diagnosis.
+A visit with no certificate of its own takes the diagnosis from the provider's
+previous claim, which is the same clinic's earlier certificate. Write the
+paragraph that says this invoice is a follow-up of that diagnosis.
 Name the certificate's date, number and signing physician, then the codes.
 Close with the line that the certificate went with the earlier claim, so the
 diagnosis is already on file. A claim for a prescription only, such as a
@@ -129,10 +135,36 @@ has not been submitted yet; once a claim is submitted, its file moves to
 in the claims folder. The submission script picks the newest PDF in the claims
 folder, so a stale file there is a claim that can be sent twice.
 
-The scanned notes stay in Evernote as they are. The claim PDF duplicates their
-pages, and that duplicate is what the insurer receives.
+## Step 8: replace the scans with the claim in Evernote
+
+The scans were temporary. Each claim becomes one note in the Health notebook,
+titled exactly as the file, and every Scannable note whose pages it holds is
+deleted.
+
+- Build the note with `note_build.py init --as-is <draft.md> --title "<the file
+  name without .pdf>" --notebook Health`, then `next` until PASS, then `write`
+  and run the one execute call it prints. That call creates the note, uploads
+  the PDF, reads the note back and checks each file's MD5.
+- The draft opens with the PDF on a line of its own:
+  `![claim](</absolute/path with spaces.pdf>)`. The angle brackets are required.
+  Without them a path with a space stays literal text and no attachment is
+  made: on 2026-11-29 both claim notes arrived with the path written into the
+  body and an empty `resources[]`.
+- Under it, one `## Invoices` section with a single sentence that opens on you
+  and gives the amount: "You paid KRW 218700 on 2026-11-27: KRW 208700 for the
+  IPL treatment and KRW 10000 for the eye drops." The gate needs a heading and a
+  sentence there; a heading over a bare list fails T13.
+- Verify the read-back before touching the scans: `resources[]` holds the PDF
+  with the file's byte size and the body has one `<en-media>`. An empty
+  `resources[]` means the path went in as text.
+- Then delete the scans: every note titled "Scannable Document" whose pages the
+  claim PDF holds, including one scanned on an earlier day when its receipt is
+  now page 1 of the claim. `delete_note` moves them to the trash; `get_note`
+  then shows `active: false` and a `deleted` time, while a title search can
+  still list them for a minute.
 
 ## Report
 
 Say which provider each page went to, the invoice lines and the total, what
-stayed out and why (already claimed), and the file names. One line per claim.
+stayed out and why (already claimed), the file names, the note made and the
+scans deleted. One line per claim.

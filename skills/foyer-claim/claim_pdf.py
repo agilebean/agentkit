@@ -30,6 +30,12 @@ from pymupdf import Rect
 W, X, RIGHT = 595, 60, 535
 
 
+def money(value) -> str:
+    """208700 -> 208,700; a value that already has a separator is left alone."""
+    text = str(value)
+    return f"{int(text):,}" if text.isdigit() else text
+
+
 def note_page(doc, spec):
     page = doc.new_page(width=W, height=842)
     y = 70
@@ -52,12 +58,12 @@ def note_page(doc, spec):
     for desc, date, amount in spec.get("invoices", []):
         page.insert_text((X, y), desc, fontname="helv", fontsize=10)
         page.insert_text((X + 250, y), date, fontname="helv", fontsize=10)
-        page.insert_text((X + 340, y), amount, fontname="helv", fontsize=10)
+        page.insert_text((X + 340, y), money(amount), fontname="helv", fontsize=10)
         y += 17
     page.draw_line(pymupdf.Point(X, y - 4), pymupdf.Point(RIGHT, y - 4), color=(0, 0, 0), width=0.7)
     y += 12
     page.insert_text((X, y), "Total", fontname="hebo", fontsize=10)
-    page.insert_text((X + 340, y), spec["total"], fontname="hebo", fontsize=10)
+    page.insert_text((X + 340, y), money(spec["total"]), fontname="hebo", fontsize=10)
     y += 30
 
     for block in spec.get("blocks", []):
