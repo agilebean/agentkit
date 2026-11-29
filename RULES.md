@@ -2595,6 +2595,7 @@ Evidence: the entry "Evidence for rule 87" in socrates `agent/failures.md`.
 The user's documents live in two places at once — a Keynote window and a `.key` file on Google Drive — and either identity can be broken by a careless script.
 
 - **Address documents by name or by file path, never `document 1` or any index.** The frontmost document is not controllable from a script; the only stable handle is `document "<name>"` or a match on `(file of dd)`. When matching by name, use `contains`, not equality: a file copied by `cp` opens as `name.key` while a file saved by Keynote opens as `name`.
+- **A browser tab is a document too.** It is chosen by its URL or title, never by its position, and the tab Chaehan names ("the last tab is Dorik") is the one the script switches to before any click. The Search indexing session of 2026-11-29 opened Chaehan's Google Ads tab again and again after Chaehan said which tab was Dorik: "i just told you that the first tab is googleads why do you keep opening it?"
 - **Close only what the script itself opened, and only by its own name prefix.** A build script cleans up `slides_build_*` documents; the user's documents are never closed by a script.
 - **Unique build names per run**, with a timestamp. Never reuse a name an earlier run may have left open; never write over a path while any document points at it.
 - **Before a script writes a deck, refuse the run if the deck is open in Keynote** and say so. This is the guard `pipeline.py slides` carries; pattern for anything that saves a `.key`. The guard has one sanctioned exception — the app refuses to open deck copies from the sandbox, so a pass on the user's open document goes through the app itself (`save d`) — and that exception carries the next bullet's conditions.
@@ -2714,7 +2715,7 @@ Evidence: the entry "Evidence for rule 94" in socrates `agent/failures.md`.
 
 When progress stops on something no script can do — a click in a GUI, a permission dialog, a device approval, a 2FA code — the user is the fastest input in the loop and the ask costs them seconds. Run at most one or two automated recovery attempts; if they fail, stop, send the one-line request naming exactly what to click or do, and keep every unblocked part of the work moving in the same turn. An hour of escalating workarounds while the user sits at the machine is the failure this rule exists to prevent.
 
-- Classify first: a technical fault (crash, bad input, wrong file) gets debugging; a user-only action (dismiss a dialog, grant a permission, plug in a device, confirm a prompt) gets an ask.
+- Classify first: a technical fault (crash, bad input, wrong file) gets debugging; a user-only action (dismiss a dialog, grant a permission, plug in a device, confirm a prompt, sign in) gets an ask. Finding a screen, a setting or a row is neither: it is a search of the page's own text for the label, and it is never sent to the user while that text is readable (rule 233).
 - The budget: about two recovery attempts or fifteen minutes of blocked time, whichever comes first — then the ask goes out, mid-turn if needed.
 - Name the exact act: "click Continue in the Keynote window on your screen" — not "Keynote is stuck". Location, element, what it unblocks.
 - Synthetic input is gated, not guaranteed. System Events keystrokes may land while `click at`, CoreGraphics event posts and `cliclick` clicks are silently dropped (TCC trust sits with the responsible process), and a panel may ignore keys entirely. Do not build an escalation ladder on clicks you cannot verify landed; the user's own hand is the reliable device.
@@ -5314,7 +5315,7 @@ Neighbours: rules 202 and 224.
 
 Evidence: the entry "Evidence for rule 232" in socrates `agent/failures.md`.
 
-### 233. An analysis request is not an execution mandate, and an excluded action is never an option
+### 233. An analysis request is not an execution mandate, a request to fix ends in the fix and its test, and an excluded action is never an option
 
 When he asks what could be done and rules one action out in the same message
 ("find out which could be deleted ... i want you not to delete them"), the
@@ -5333,7 +5334,26 @@ whether archiving outside the database made sense. His words:
 "no i told you not to plan for deletion but archiving. what are the options for
 that technically?" and, to the second question, "i told you not to delete".
 
-Neighbours: rules 5, 142 and 234.
+The converse holds. A request to fix ("check the indexing problems and fix
+them") is the mandate, and it ends when the fault is fixed at the place it
+lives and a test from outside shows the fix (the page answers 200, the setting
+reads back). Finding that place is your search: a setting that the service's
+help names ("Custom Domain") is found by searching the page's own text for that
+label and opening the element that has it, never by asking Chaehan where it is
+(rule 95 says which steps go back to Chaehan). The report then says, in plain
+words and in this order, what was wrong, where you fixed it and why there, and
+what the test showed, or that no test can see the change yet. A turn that ends on a status and a question about where
+to click hands the task back.
+
+Failure, 2026-11-29, Search indexing issues: DeepSeek traced the blocked page
+to www.virtualfriend.chat, which Dorik's edge does not serve, then spent its
+turns on status reports and asked Chaehan where Custom Domain was. Dorik's help
+named that screen, and Chaehan had logged in to Dorik in Brave for it. Chaehan's words:
+"it doesn't get that it should look where dorik as the custom domain section,
+make the edit there, and report me in simple words what was wrong and why it
+fixed it there, and test it."
+
+Neighbours: rules 5, 95, 99, 142 and 234.
 
 Evidence: the entry "Evidence for rule 233" in socrates `agent/failures.md`.
 
