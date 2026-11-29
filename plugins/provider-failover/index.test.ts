@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import plugin, { FALLBACK_AFTER, TURN_END, isConnectionFailure, isQuotaFailure, stillOnFallback, waitedFor } from "./index"
+import plugin, { FALLBACK_AFTER, FALLBACK_AFTER_TIMEOUT, TURN_END, isConnectionFailure, isQuotaFailure, isTimeoutFailure, stillOnFallback, waitedFor } from "./index"
 
 describe("failure class", () => {
   test("a socket reset on the transport is the class that moves the session", () => {
@@ -12,8 +12,20 @@ describe("failure class", () => {
     ).toBe(true)
   })
 
-  test("a header timeout is not", () => {
-    expect(isConnectionFailure({ type: "provider.transport", message: "Timed out waiting for response headers" })).toBe(false)
+  test("a header timeout is not a connection failure, and is a timeout", () => {
+    const header = { type: "provider.transport", message: "Timed out waiting for response headers" }
+    expect(isConnectionFailure(header)).toBe(false)
+    expect(isTimeoutFailure(header)).toBe(true)
+  })
+
+  test("a response-data timeout is the class measured on 2026-11-29", () => {
+    const data = { type: "provider.transport", message: "Timed out waiting for response data" }
+    expect(isTimeoutFailure(data)).toBe(true)
+    expect(isConnectionFailure(data)).toBe(false)
+  })
+
+  test("a reset is not a timeout", () => {
+    expect(isTimeoutFailure({ type: "provider.transport", message: "ECONNRESET: The socket connection was closed unexpectedly." })).toBe(false)
   })
 
   test("a request the provider rejected is not", () => {
@@ -98,6 +110,18 @@ describe("failover", () => {
     expect(h.calls[0].input).toEqual({ providerID: "deepseek", id: "deepseek-flash", variant: "high" })
     expect(input.decision).toEqual({ retry: true, delay: 1000 })
     expect(h.storage.size).toBe(1)
+  })
+
+  test("one response timeout moves the session, without waiting for four", async () => {
+    const h = harness()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await plugin.setup(h.ctx as any)
+    expect(FALLBACK_AFTER_TIMEOUT).toBe(1)
+    const input = { ...retry(h), error: { type: "provider.transport", message: "Timed out waiting for response data" } }
+    await h.hooks.retry(input)
+    expect(h.calls).toHaveLength(1)
+    expect(h.calls[0].input).toEqual({ providerID: "deepseek", id: "deepseek-flash", variant: "high" })
+    expect(input.decision).toEqual({ retry: true, delay: 1000 })
   })
 
   test("the turn returning to idle puts the session back on the gateway", async () => {
