@@ -2352,18 +2352,21 @@ loads onto the machine.
 - **One sweep per change set.** Before writing, grep every file for the wording
   being changed and fix every occurrence in one pass, including paraphrases in
   neighbouring files. Each missed occurrence costs a full round trip later.
-- **The cost line, never a stop.** A pass expected to exceed about 15 tool
+- **The cost line, never a stop.** A pass expected to exceed about 25 tool
   calls, or that launches any GUI app, opens its reply with a cost line: "this
   pass is N calls, about X s of machine time, N app launch(es)". The line is
   reported and the pass then runs to the deliverable he asked for. A halt
   between two halves of one deliverable costs him a whole turn and buys nothing
   (Chaehan, 2026-11-29: "why did you not run the pass 2 yet despite my
   instruction? who tells you to stop? we need to remove this constraint for the
-  future"). Small passes report the cost afterwards. Count the whole pass, not
-  the single command, and count per deliverable: a second pass makes its own
-  count. The pass stops only where the next step needs a decision of his (rule
-  62 puts it in the question tool in the same turn) or where it would redo work
-  already reported.
+  future"). "Don't do this in one go" asks for the two stages inside the turn,
+  the sweep first and the filter after, never a pause between turns: Chaehan,
+  2026-11-29: "i meant don't do this in one go during your processing". Small
+  passes report the cost afterwards. Count the whole pass, not the single
+  command, and count per deliverable: a second pass makes its own count. The
+  pass stops only where the next step needs a decision of his (rule 62 puts it
+  in the question tool in the same turn) or where it would redo work already
+  reported.
 - **Reuse the project's pipeline; never re-derive the recipe.** When a repeated
   pass has a script in the project, the pass is one command. A new recipe is
   written only when the pass is genuinely new, and it lands in the project, not
