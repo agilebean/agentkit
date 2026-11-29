@@ -524,6 +524,8 @@ a real call reaches the external system.
 2. Either keep them valid **without** changing their assumptions, or update **every** coupled piece in **one coherent** edit.
 3. **Never** "fix" one layer in isolation when others still assume the previous behavior.
 
+Chaehan does not have to name each constant, path or edge case for it to be protected: the contract is read from the code, the types, the tests, the docs and the thread. A fix for one id, one date or one code path that leaves the class of the bug unguarded is a patch; when only a patch is possible, it is labelled temporary and names the test or contract that replaces it.
+
 Capture the **principle**; use **examples** only to illustrate, not as the only cases covered.
 
 ### 11. Abstract from the specific instance to the general pattern
@@ -595,6 +597,8 @@ Evidence: failures 164, 201, 215 and 223, and the entry "Evidence for rule 11", 
 ### Extraction into agentkit (externalizing logic from an app)
 
 When moving code INTO agentkit from a consumer app: **don't simplify the structure.** Two functions in the original means two functions in agentkit. A try/except fallback means a try/except fallback. If you change module paths that tests patch, update every test; a test patching the old path passes silently against dead code. Before done, run the consumer's full test suite.
+
+Keep the extracted code identical: diff the original against the extraction, rename nothing, keep the signatures and imports, and leave a re-export shim at the old path. When the extraction breaks a consumer, the fix goes into the shared code, never back into the consumer as the old inline copy. Install the shared code in every environment that imports it, not only the current shell, and push it before any repo that depends on it (rule 12).
 
 ### 12. Trace the full delivery path for shared-library changes
 
@@ -1637,11 +1641,21 @@ user asked for selection.
   with a ₩19.5만 반지하 and two 9.9㎡ rooms, and a screen that kept nine rooms
   all under his ₩60만 floor ("the budget was never the binding gate").
 
+- A list asked for a use ("so i can feed it to another app") holds what that
+  use consumes, in the fewest entries that still reach all of it. For another
+  agent or harness that is the files and folders it must load to work as this
+  one does: a folder in place of its files, and an index file in place of what
+  it names. Settings only the old harness reads, secrets, logs and the audit of
+  stray copies are an inventory, and they stay out unless he asks for one.
+  Failure 275: a config map in eight sections of every file found, where
+  Chaehan wanted "all config paths i can give a different agent or harness but
+  in a min version that still covers all".
+
 Failure mode: an integration that keeps every extracted item instead of choosing.
 
 Neighbours: rules 69 and 113.
 
-Evidence: failure 272, and the entry "Evidence for rule 43" in socrates `agent/failures.md`.
+Evidence: failures 272 and 275, and the entry "Evidence for rule 43" in socrates `agent/failures.md`.
 
 ### 44. Availability and licensing claims are verified at the official source
 
@@ -5802,9 +5816,9 @@ Evidence: the entry "Evidence for rule 256" in socrates `agent/failures.md`.
 
 ### 257. One config serves every harness and every provider; a harness's own file only points to it
 
-Every agent reads one config, whichever harness runs it (Claude Code, opencode, OpenChamber, Codex, Gemini, Cursor) and whichever provider serves its model (Anthropic, DeepSeek, OpenAI, Google). Each instruction, skill, command and check has one home: a rule every agent follows goes into `agentkit/RULES.md`, a core step into `agentkit/AGENTS.md`, one project's workflow into that repo's `.opencode/agents/<name>.md` or its `AGENTS.md`, a procedure into a skill, a trigger into a command, and the logic of a check or a hook into a script in `agentkit/scripts/`. A rule that would hold for any agent is never written into a project agent such as Socrates; the project file keeps only its own workflow and points to the rule by number.
+Every agent reads one config, whichever harness runs it (Claude Code, opencode, OpenChamber, Codex, Gemini) and whichever provider serves its model (Anthropic, DeepSeek, OpenAI, Google). Each instruction, skill, command and check has one home: a rule every agent follows goes into `agentkit/RULES.md`, a core step into `agentkit/AGENTS.md`, one project's workflow into that repo's `.opencode/agents/<name>.md` or its `AGENTS.md`, a procedure into a skill, a trigger into a command, and the logic of a check or a hook into a script in `agentkit/scripts/`. A rule that would hold for any agent is never written into a project agent such as Socrates; the project file keeps only its own workflow and points to the rule by number.
 
-A harness reaches that home by the route it supports, and the route adds nothing of its own: a symlink (`~/.claude/skills`, `~/.config/opencode/commands`, `~/.config/opencode/AGENTS.md`), an `@` import stub (each CLAUDE.md, a GEMINI.md), or a trigger that calls the shared script. A harness's own file is limited to what that harness alone reads and the home cannot say for it: its permissions, its model and provider choice, its sandbox and its interface. A rule found in a harness's own rule folder (`~/.cursor/rules/`, a project's `.cursor/rules/`, an opencode agent file such as `agents/general.md` that is no link) is a second copy that drifts from the home. It moves into the home and leaves a link or an import behind in the turn it is found, and when its content conflicts with the home, the conflict goes to Chaehan first (core 6).
+A harness reaches that home by the route it supports, and the route adds nothing of its own: a symlink (`~/.claude/skills`, `~/.config/opencode/commands`, `~/.config/opencode/AGENTS.md`), an `@` import stub (each CLAUDE.md, a GEMINI.md), or a trigger that calls the shared script. A harness's own file is limited to what that harness alone reads and the home cannot say for it: its permissions, its model and provider choice, its sandbox and its interface. A rule found in a harness's own rule folder (a `.cursor/rules/` folder, an opencode agent file that is no link, such as the `agents/general.md` removed on 2026-11-29) is a second copy that drifts from the home. It moves into the home and leaves a link or an import behind in the turn it is found, and when its content conflicts with the home, the conflict goes to Chaehan first (core 6); on 2026-11-29 he settled such conflicts for good: agentkit wins. Cursor gets no route: Chaehan does not use it, and its rules, commands and skills were removed on 2026-11-29.
 
 Claude Code and opencode are two callers of one program, never two programs. Neither loads the other's hooks or plugins, so a behaviour both need gets one trigger per harness, and the trigger is limited to what needs that harness's API: the event it listens for, the read of the session, the send of the result. Every decision (what is read, what is left alone, the check, the retry, the log) lives once, in the shared script both triggers call. A report of a new trigger names it as a caller of the shared code ("opencode now calls the same gate"), so the reader never takes it for a second copy.
 
@@ -5826,7 +5840,9 @@ agent rule that should be applied for every agent should be in agentkit, not
 in a specific agent like socrates". 2026-11-29, after the reply gate: "i have
 strongly requested that you claude use the same config as opencode and never do
 any duplication!" and "generalize for all requests that you always avoid the
-duplication for different LLM providers, there is only one config to be used".
+duplication for different LLM providers, there is only one config to be used",
+then of the stray copies: "the cursor rules are not needed ... delete all cursor
+config" and "yes replace them, agentkit wins".
 
 Neighbours: rules 1, 23 and 196.
 
