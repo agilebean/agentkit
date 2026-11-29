@@ -25,9 +25,9 @@ BAD = "- **No gate on chat replies.** So the shape is: two sessions."
 GOOD = "The clinic opens at 9 on Monday. You still need the referral."
 
 
-def _transcript(tmp_path, final_text: str) -> Path:
+def _transcript(tmp_path, final_text: str, prompt: str = "Is another session due?") -> Path:
     rows = [
-        {"type": "user", "message": {"role": "user", "content": "Is another session due?"}},
+        {"type": "user", "message": {"role": "user", "content": prompt}},
         {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Checking."}]}},
         {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}},
         {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}},
@@ -178,36 +178,39 @@ def test_a_hand_run_on_a_draft_is_not_logged(monkeypatch, tmp_path) -> None:
     assert not (tmp_path / "log.jsonl").exists()
 
 
-# The length check (failure 270): a message that asks one thing gets one or two
-# sentences, and a reply past REPLY_MAX_WORDS goes back once with that instruction.
+# The length check (failure 270): only a message that asks for a short answer
+# sends a long reply back; a message that only looks like it asks one thing is
+# logged instead, so the rate can still be measured.
 LONG = " ".join(["Keep Maximize Conversions for the last two days of the campaign."] * 14)
-ASK = "is it too risky to switch the bid strategy with only 2 days remaining?"
+ONE_THING = "is it risky to switch bids with 2 days left"
 
 
-def test_a_long_reply_to_a_one_thing_message_goes_back(monkeypatch, capsys, tmp_path) -> None:
-    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ASK), _said("a1", LONG)])
-    assert code == 2
-    text = json.loads(out)["text"]
-    assert "one or two sentences" in text and f"{len(LONG.split())} words" in text
-    assert records[-1]["length"] is True and records[-1]["blocked"] is True
+def test_a_long_reply_to_a_one_thing_message_is_logged_not_sent_back(monkeypatch, capsys, tmp_path) -> None:
+    assert len(ONE_THING.split()) == 10
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ONE_THING), _said("a1", LONG)])
+    assert (code, out) == (0, "")
+    assert records[-1]["length"] is False and records[-1]["one_thing_long"] is True
+    assert records[-1]["blocked"] is False
 
 
-def test_a_request_for_depth_or_a_long_message_sets_no_length(monkeypatch, capsys, tmp_path) -> None:
+def test_a_request_for_depth_or_a_long_message_logs_no_one_thing(monkeypatch, capsys, tmp_path) -> None:
     for i, ask in enumerate(["explain why the learning period resets", "list all rooms near the pool",
                              " ".join(["word"] * (gate.PROMPT_MAX_WORDS + 1))]):
         code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user(f"u{i}", ask), _said(f"a{i}", LONG)])
         assert (code, out) == (0, "") and records[-1]["length"] is False
+        assert records[-1]["one_thing_long"] is False
 
 
 def test_a_short_reply_and_the_second_pass_pass_the_length_check(monkeypatch, capsys, tmp_path) -> None:
-    assert _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ASK), _said("a1", GOOD)])[:2] == (0, "")
-    marked = [_user("u1", ASK), _said("a1", LONG), _user("u2", "The reply gate ...", {gate.MARK: {"for": "a1"}}), _said("a2", LONG)]
+    ask = "give me a short answer, is it safe"
+    assert _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", GOOD)])[:2] == (0, "")
+    marked = [_user("u1", ask), _said("a1", LONG), _user("u2", "The reply gate ...", {gate.MARK: {"for": "a1"}}), _said("a2", LONG)]
     assert _run_opencode(monkeypatch, capsys, tmp_path, marked)[:2] == (0, "")
 
 
 def test_the_claude_code_prompt_is_the_last_typed_message(monkeypatch, capsys, tmp_path) -> None:
-    t = _transcript(tmp_path, LONG)
-    assert gate.prompt_from_transcript(str(t)) == "Is another session due?"
+    t = _transcript(tmp_path, LONG, "keep it short: is it safe?")
+    assert gate.prompt_from_transcript(str(t)) == "keep it short: is it safe?"
     decision = json.loads(_run_stop(monkeypatch, capsys, tmp_path, {"transcript_path": str(t)}))
     assert decision["decision"] == "block" and "one or two sentences" in decision["reason"]
 
@@ -217,7 +220,7 @@ def test_a_bare_go_on_inherits_the_request_it_continues(monkeypatch, capsys, tmp
     asked = [_user("u1", "find more 33m2 links with current prices per week, at least 10 locations"),
              _said("a1", "Timed out."), _user("u2", "go on"), _said("a2", LONG)]
     assert _run_opencode(monkeypatch, capsys, tmp_path, asked)[:2] == (0, "")
-    offered = [_user("v1", ASK), _said("b1", GOOD), _user("v2", "yes do it"), _said("b2", LONG)]
+    offered = [_user("v1", "keep it short: is it safe?"), _said("b1", GOOD), _user("v2", "go on"), _said("b2", LONG)]
     assert _run_opencode(monkeypatch, capsys, tmp_path, offered)[0] == 2
 
 
@@ -234,16 +237,28 @@ def test_a_concise_request_sets_the_length_whatever_the_word_count(monkeypatch, 
     assert len(reply.split()) == 266 and len(GUM.split()) > gate.PROMPT_MAX_WORDS
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", GUM), _said("a1", reply)])
     assert code == 2
-    assert records[-1]["length"] is True and records[-1]["blocked"] is True
+    assert records[-1]["length"] is True and records[-1]["one_thing_long"] is False
+    assert records[-1]["blocked"] is True
     assert "asks for a short answer" in json.loads(out)["text"]
+
+
+def test_a_request_for_a_short_answer_still_blocks(monkeypatch, capsys, tmp_path) -> None:
+    reply = " ".join(["Check the referral before Monday."] * 40)
+    assert len(reply.split()) == 200
+    asks = ["give concise answer", "no this is too verbose. just 1-2 sentences!"]
+    for i, ask in enumerate(asks):
+        code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user(f"u{i}", ask), _said(f"a{i}", reply)])
+        assert code == 2 and records[-1]["length"] is True and records[-1]["one_thing_long"] is False
+        assert "asks for a short answer" in json.loads(out)["text"]
 
 
 def test_planing_is_not_a_request_for_a_plan(monkeypatch, capsys, tmp_path) -> None:
     ask = "the dentist suggested two root planing sessions. is that necessary and can i do it at home with mouth wash"
     reply = " ".join(["The scaling costs 100000 won each visit."] * 28) + " Ask the dentist why."
     assert len(ask.split()) == 20 and len(reply.split()) == 200
-    code, _out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
-    assert code == 2 and records[-1]["length"] is True
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
+    assert (code, out) == (0, "")
+    assert records[-1]["length"] is False and records[-1]["one_thing_long"] is True
 
 
 def test_a_research_request_with_short_in_it_sets_no_length(monkeypatch, capsys, tmp_path) -> None:
@@ -254,6 +269,7 @@ def test_a_research_request_with_short_in_it_sets_no_length(monkeypatch, capsys,
     assert len(reply.split()) == 300 and len(ask.split()) < gate.PROMPT_MAX_WORDS
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
     assert (code, out) == (0, "") and records[-1]["length"] is False
+    assert records[-1]["one_thing_long"] is False
 
 
 def test_too_long_about_a_flight_sets_no_length(monkeypatch, capsys, tmp_path) -> None:
@@ -263,6 +279,7 @@ def test_too_long_about_a_flight_sets_no_length(monkeypatch, capsys, tmp_path) -
     assert len(reply.split()) == 300
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
     assert (code, out) == (0, "") and records[-1]["length"] is False
+    assert records[-1]["one_thing_long"] is False
 
 
 def test_a_short_answer_sets_the_length(monkeypatch, capsys, tmp_path) -> None:
@@ -271,6 +288,7 @@ def test_a_short_answer_sets_the_length(monkeypatch, capsys, tmp_path) -> None:
     assert len(reply.split()) == 200
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
     assert code == 2 and records[-1]["length"] is True and records[-1]["blocked"] is True
+    assert records[-1]["one_thing_long"] is False
     assert "asks for a short answer" in json.loads(out)["text"]
 
 
@@ -281,6 +299,7 @@ def test_this_is_too_long_as_a_continuation_sets_the_length(monkeypatch, capsys,
              _said("a1", GOOD), _user("u2", "this is too long"), _said("a2", LONG)]
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, asked)
     assert code == 2 and records[-1]["length"] is True and records[-1]["blocked"] is True
+    assert records[-1]["one_thing_long"] is False
 
 
 def test_a_harness_line_is_not_the_typed_prompt(monkeypatch, capsys, tmp_path) -> None:

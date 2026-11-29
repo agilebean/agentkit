@@ -21,15 +21,15 @@ Usage:
   reply_gate.py [--strict] FILE | - a draft by hand: the text in a file or on stdin
 
 The gate also checks length against the turn's message (core 1, RULES.md 21):
-a message of PROMPT_MAX_WORDS or fewer with no word that asks for depth
-(DEPTH: explain, why, research, options, list, all, a plan, a draft) asks one
-thing, and a reply to it past REPLY_MAX_WORDS goes back with the instruction
-to send the answer in one or two sentences. A message of CONTINUATION_WORDS
-or fewer ("go on", "yes do it") is read with the request before it. A message
-that asks for a short answer (CONCISE) sets the length whatever its word count
-and whatever depth words it carries. Replayed
-on 142 DeepSeek turns whose request is that short (2026-11-29, failure 270),
-it sends 46 back.
+only a message that asks for a short answer (CONCISE) sends a reply past
+REPLY_MAX_WORDS back, with the instruction to send the answer in one or two
+sentences. A message of PROMPT_MAX_WORDS or fewer with no word that asks for
+depth (DEPTH: explain, why, research, options, list, all, a plan, a draft)
+looks like it asks one thing, and a long reply to it is only logged as
+`one_thing_long` so its rate can be measured, never sent back. A message of
+CONTINUATION_WORDS or fewer ("go on", "yes do it") is read with the request
+before it. On 2026-11-29, 3 of 13 DeepSeek replies went back and none of their
+messages asked for a short answer (Chaehan, 2026-11-29).
 
 A reply with a flag is sent back once, and the agent posts it again, rewritten.
 Claude Code gets {"decision": "block"} with the hits as the reason. The
@@ -49,9 +49,10 @@ in ~/.cache/agentkit/reply-gate/claims/, pruned after 30 days) gates it, and
 every other run passes it.
 
 Every harness run appends one line to ~/.cache/agentkit/reply-gate/log.jsonl
-(words, flags, warns, blocked), the record that shows whether the standard is
-active; a run by hand on a draft is not logged. The gate fails open: an error is
-logged and the reply goes through (an opencode run exits 1).
+(words, flags, warns, length, one_thing_long, blocked), the record that shows
+whether the standard is active; a run by hand on a draft is not logged. The
+gate fails open: an error is logged and the reply goes through (an opencode
+run exits 1).
 """
 from __future__ import annotations
 
@@ -225,20 +226,22 @@ def prompt_from_opencode(messages: list[dict]) -> str | None:
     return turn_prompt([t for t in texts if t.strip()][:2])
 
 
-def length_hit(prompt: str | None, text: str) -> tuple[int, int, bool] | None:
+def length_hit(prompt: str | None, text: str) -> tuple[int, int, bool, bool] | None:
     """(the message's words, the reply's words, whether the message asked for a
-    short answer) when a message that asks one thing got a reply past
-    REPLY_MAX_WORDS; a slash command is a task, not a question, and sets no
-    length."""
+    short answer, whether it only looked like it asked one thing) when a reply
+    runs past REPLY_MAX_WORDS. Only the short-answer case sends the reply back;
+    the one-thing case is returned so the record can count it. A slash command
+    is a task, not a question, and sets no length."""
     if not prompt or prompt.lstrip().startswith("/") or "<command-name>" in prompt:
         return None
     asked, said = len(prompt.split()), len(text.split())
     posed = bool(CONCISE.search(prompt))
     if said <= REPLY_MAX_WORDS:
         return None
-    if not posed and (asked > PROMPT_MAX_WORDS or DEPTH.search(prompt)):
+    one_thing = not posed and asked <= PROMPT_MAX_WORDS and not DEPTH.search(prompt)
+    if not posed and not one_thing:
         return None
-    return asked, said, posed
+    return asked, said, posed, one_thing
 
 
 def claim(message_id: str) -> bool:
@@ -291,7 +294,7 @@ def blocks(hits, strict: bool) -> bool:
     return any(level == "flag" or strict for _l, level, _m, _f in hits)
 
 
-def reason(hits, text: str, long: tuple[int, int, bool] | None = None) -> str:
+def reason(hits, text: str, long: tuple[int, int, bool, bool] | None = None) -> str:
     lines = text.splitlines()
     rows = []
     for lineno, level, match, fix in hits[:MAX_LISTED]:
@@ -299,7 +302,7 @@ def reason(hits, text: str, long: tuple[int, int, bool] | None = None) -> str:
         rows.append(f"- line {lineno}, {level} '{match}': {fix}. The line: \"{where}\"")
     more = f"\n- and {len(hits) - MAX_LISTED} more" if len(hits) > MAX_LISTED else ""
     if long:
-        asked, said, concise = long
+        asked, said, concise = long[0], long[1], long[2]
         posed = ("a message that asks for a short answer" if concise
                  else f"a message of {asked} words that asks one thing")
         listed = ("\nRewrite any of these lines that survive the cut:\n" + "\n".join(rows) + more) if rows else ""
@@ -330,11 +333,13 @@ def gate(text: str, record: dict, strict: bool, second_pass: bool, prompt: str |
         record["second_pass"] = True
     hits = check(text)
     long = length_hit(prompt, text)
+    concise = bool(long and long[2])
     record.update(words=len(text.split()), flags=sum(h[1] == "flag" for h in hits),
-                  warns=sum(h[1] == "warn" for h in hits), length=bool(long))
-    record["blocked"] = bool(text.strip()) and (blocks(hits, strict) or bool(long)) and not second_pass
+                  warns=sum(h[1] == "warn" for h in hits),
+                  length=concise, one_thing_long=bool(long and long[3]))
+    record["blocked"] = bool(text.strip()) and (blocks(hits, strict) or concise) and not second_pass
     log(record)
-    return reason(hits, text, long) if record["blocked"] else None
+    return reason(hits, text, long if concise else None) if record["blocked"] else None
 
 
 def _record(harness: str) -> dict:
