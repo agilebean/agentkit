@@ -25,7 +25,9 @@ a message of PROMPT_MAX_WORDS or fewer with no word that asks for depth
 (DEPTH: explain, why, research, options, list, all, a plan, a draft) asks one
 thing, and a reply to it past REPLY_MAX_WORDS goes back with the instruction
 to send the answer in one or two sentences. A message of CONTINUATION_WORDS
-or fewer ("go on", "yes do it") is read with the request before it. Replayed
+or fewer ("go on", "yes do it") is read with the request before it. A message
+that asks for a short answer (CONCISE) sets the length whatever its word count
+and whatever depth words it carries. Replayed
 on 142 DeepSeek turns whose request is that short (2026-11-29, failure 270),
 it sends 46 back.
 
@@ -81,9 +83,14 @@ REPLY_MAX_WORDS = 120
 CONTINUATION_WORDS = 4
 DEPTH = re.compile(
     r"\b(?:research\w*|explain\w*|why|how (?:does|do|did|can|could|should|would|to|is|are)|analy[sz]\w*|"
-    r"compar\w*|options?|list\w*|plan\w*|all|every\w*|detail\w*|thorough\w*|extensive\w*|"
+    r"compar\w*|options?|list(?:s|ed|ing)?|plan(?:s|ned|ning|ner)?|all|every\w*|detail\w*|thorough\w*|extensive\w*|"
     r"investigat\w*|prompt\w*|write|draft\w*|summar\w*|find|search\w*|show|links?|table|"
     r"step by step|walk me)\b", re.I)
+# A message that asks for a short answer sets the length whatever its word count.
+CONCISE = re.compile(
+    r"\b(?:concise(?:ly)?|short(?:er)?|brief(?:ly)?|too verbose|less verbose|too long|tl;?dr|"
+    r"(?:just\s+)?a sentence or two|"
+    r"(?:just\s+)?(?:a\s+)?(?:one|two|1|2|1-2|1 to 2|one or two)\s+sentences?)\b", re.I)
 REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 BOOKKEEPING = {"idle", "system", "agent-switched", "model-switched", "agent-selected",
                "model-selected", "location-switched"}
@@ -173,18 +180,26 @@ def turn_prompt(texts: list[str]) -> str | None:
 
 def prompt_from_transcript(path: str) -> str | None:
     """The message Chaehan typed for the turn in a Claude Code transcript: the
-    last user entry with text, tool results and meta entries left out."""
+    last user entry with text, tool results and meta entries left out. A user
+    entry that carries an origin is Chaehan's only when its kind is "human";
+    the harness's own user lines (the usage-limit notice) carry none or
+    another kind, and a transcript with no origin at all keeps them all."""
     try:
         lines = open(path, encoding="utf-8").read().splitlines()
     except OSError:
         return None
-    texts: list[str] = []
-    for line in reversed(lines):
+    entries = []
+    for line in lines:
         try:
-            entry = json.loads(line)
+            entries.append(json.loads(line))
         except json.JSONDecodeError:
             continue
+    has_origin = any(e.get("type") == "user" and "origin" in e for e in entries)
+    texts: list[str] = []
+    for entry in reversed(entries):
         if entry.get("type") != "user" or entry.get("isSidechain") or entry.get("isMeta"):
+            continue
+        if has_origin and (entry.get("origin") or {}).get("kind") != "human":
             continue
         content = (entry.get("message") or {}).get("content")
         if isinstance(content, list):
@@ -205,16 +220,20 @@ def prompt_from_opencode(messages: list[dict]) -> str | None:
     return turn_prompt([t for t in texts if t.strip()][:2])
 
 
-def length_hit(prompt: str | None, text: str) -> tuple[int, int] | None:
-    """(the message's words, the reply's words) when a message that asks one
-    thing got a reply past REPLY_MAX_WORDS; a slash command is a task, not a
-    question, and sets no length."""
+def length_hit(prompt: str | None, text: str) -> tuple[int, int, bool] | None:
+    """(the message's words, the reply's words, whether the message asked for a
+    short answer) when a message that asks one thing got a reply past
+    REPLY_MAX_WORDS; a slash command is a task, not a question, and sets no
+    length."""
     if not prompt or prompt.lstrip().startswith("/") or "<command-name>" in prompt:
         return None
     asked, said = len(prompt.split()), len(text.split())
-    if asked > PROMPT_MAX_WORDS or DEPTH.search(prompt) or said <= REPLY_MAX_WORDS:
+    posed = bool(CONCISE.search(prompt))
+    if said <= REPLY_MAX_WORDS:
         return None
-    return asked, said
+    if not posed and (asked > PROMPT_MAX_WORDS or DEPTH.search(prompt)):
+        return None
+    return asked, said, posed
 
 
 def claim(message_id: str) -> bool:
@@ -267,7 +286,7 @@ def blocks(hits, strict: bool) -> bool:
     return any(level == "flag" or strict for _l, level, _m, _f in hits)
 
 
-def reason(hits, text: str, long: tuple[int, int] | None = None) -> str:
+def reason(hits, text: str, long: tuple[int, int, bool] | None = None) -> str:
     lines = text.splitlines()
     rows = []
     for lineno, level, match, fix in hits[:MAX_LISTED]:
@@ -275,10 +294,12 @@ def reason(hits, text: str, long: tuple[int, int] | None = None) -> str:
         rows.append(f"- line {lineno}, {level} '{match}': {fix}. The line: \"{where}\"")
     more = f"\n- and {len(hits) - MAX_LISTED} more" if len(hits) > MAX_LISTED else ""
     if long:
-        asked, said = long
+        asked, said, concise = long
+        posed = ("a message that asks for a short answer" if concise
+                 else f"a message of {asked} words that asks one thing")
         listed = ("\nRewrite any of these lines that survive the cut:\n" + "\n".join(rows) + more) if rows else ""
         return ("The reply gate (agentkit scripts/reply_gate.py, core 1) found that the reply runs "
-                f"{said} words for a message of {asked} words that asks one thing. "
+                f"{said} words for {posed}. "
                 "Send it again as one or two sentences: the answer with its decisive number, then the "
                 "consequence Chaehan could not deduce. The research, the branches and anything already "
                 "written to a file stay out; name a file or a commit inside the sentence. "

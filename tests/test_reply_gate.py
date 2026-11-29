@@ -219,3 +219,58 @@ def test_a_bare_go_on_inherits_the_request_it_continues(monkeypatch, capsys, tmp
     assert _run_opencode(monkeypatch, capsys, tmp_path, asked)[:2] == (0, "")
     offered = [_user("v1", ASK), _said("b1", GOOD), _user("v2", "yes do it"), _said("b2", LONG)]
     assert _run_opencode(monkeypatch, capsys, tmp_path, offered)[0] == 2
+
+
+# A message that asks for a short answer sets the length (failure 270).
+GUM = ("as i already had the first fitting they seem to suggest 2 more sessions. your prices are off, i paid "
+       "100 for the fitting. the question is how they found out that i need 2 and if they can do "
+       "something i cannot do at home. i can rinse with salt water, is that the same as the "
+       "spray. i have an electric trimmer. but is that for removing the edge "
+       "and is that the cause for 2.\ngive concise answer")
+
+
+def test_a_concise_request_sets_the_length_whatever_the_word_count(monkeypatch, capsys, tmp_path) -> None:
+    reply = " ".join(["The scaling costs 100000 won each visit."] * 38)
+    assert len(reply.split()) == 266 and len(GUM.split()) > gate.PROMPT_MAX_WORDS
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", GUM), _said("a1", reply)])
+    assert code == 2
+    assert records[-1]["length"] is True and records[-1]["blocked"] is True
+    assert "asks for a short answer" in json.loads(out)["text"]
+
+
+def test_planing_is_not_a_request_for_a_plan(monkeypatch, capsys, tmp_path) -> None:
+    ask = "the dentist suggested two root planing sessions. is that necessary and can i do it at home with mouth wash"
+    reply = " ".join(["The scaling costs 100000 won each visit."] * 28) + " Ask the dentist why."
+    assert len(ask.split()) == 20 and len(reply.split()) == 200
+    code, _out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
+    assert code == 2 and records[-1]["length"] is True
+
+
+def test_a_harness_line_is_not_the_typed_prompt(monkeypatch, capsys, tmp_path) -> None:
+    typed = " ".join(["move the melbourne flight to march"] * 14)
+    harness = ("I hit my usage limit while you were working, but it has reset now. "
+               "Please continue from where you left off.")
+    rows = [
+        {"type": "user", "origin": {"kind": "human"}, "message": {"role": "user", "content": typed}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}},
+        {"type": "user", "message": {"role": "user", "content": harness}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": " ".join(["The flight is booked for march."] * 50)}]}},
+    ]
+    p = tmp_path / "origin.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    assert len(typed.split()) == 84 and len(harness.split()) == 21
+    assert gate.prompt_from_transcript(str(p)) == typed
+    assert _run_stop(monkeypatch, capsys, tmp_path, {"transcript_path": str(p)}) == ""
+
+
+def test_a_transcript_with_no_origin_keeps_the_last_user_line(tmp_path) -> None:
+    harness = ("I hit my usage limit while you were working, but it has reset now. "
+               "Please continue from where you left off.")
+    rows = [
+        {"type": "user", "message": {"role": "user", "content": "Is another session due?"}},
+        {"type": "user", "message": {"role": "user", "content": harness}},
+    ]
+    p = tmp_path / "plain.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    assert gate.prompt_from_transcript(str(p)) == harness
