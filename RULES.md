@@ -204,6 +204,8 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 
 5. **Layout.** Headings, bold labels such as "Status:", bullet lists or tables where the content is one or two sentences, and dashes used as punctuation. Test: if the content is one step, write it as one plain paragraph. If it has several steps (what was seen, why it happened, what it changes), give each step its own paragraph, in that order. Emphasis is markdown (`**bold**`, `*italic*`), never Unicode math-bold, math-italic or any other font-variant codepoint (`𝒃𝒐𝒍𝒅`): those glyphs break search, copy and screen readers.
 
+6. **Names.** A name a person reads or says separates its words with a space, or with the dash a skill folder or a file name already uses: `foyer-claim`, never `foyer_claim`. An underscore is a dash to the eye and cannot be said aloud. A name that is a slash command keeps exactly the command's spelling and nothing else. Test: say the name aloud; when the words do not come out, it is rewritten. A name given without a dash is a request to take the dash out, not to swap in another separator (Chaehan, 2026-11-28: "can't you see that underscore is the same as dash from a human perspective and common sense? also, if the skill name is not the slash command then leave the dashes but no underscores").
+
 **Readable without decoding.**
 
 - No coined phrase, slogan or metaphor that needs explaining: "a commitment sold as a feeling" needed a paragraph of interpretation.
