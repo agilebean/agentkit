@@ -1,9 +1,9 @@
 ---
-name: receipt-note
+name: booking-confirmation-note
 description: Turn a receipt or booking confirmation into an Evernote note: an itinerary card PNG at the top, the booking facts below, no Takeaway. Use when the user books a flight, hotel, apartment or ticket and forwards or mentions the confirmation, or asks to put a confirmation into Evernote.
 ---
 
-# receipt-note
+# Booking confirmation note
 
 A receipt or confirmation becomes a note the user can read at a glance months
 later: one card image with the name, the dates and the price, and the facts
@@ -47,7 +47,7 @@ rule), then the facts.
 3. **Make the image the source itself, not a rebuild.** When the confirmation
    is an HTML email, screenshot the email:
    ```
-   python3 ~/.agents/skills/receipt-note/email_shot.py --eml mail.eml --out shot.png --width 760
+   python3 ~/.agents/skills/booking-confirmation-note/email_shot.py --eml mail.eml --out shot.png --width 760
    ```
    The PNG then carries everything the email carries: the airline card, the
    seat, the baggage table, the price breakdown. `--html page.html` does the
@@ -61,7 +61,7 @@ rule), then the facts.
    Use the card renderer where there is no renderable source: a PDF, a
    plain-text confirmation, a receipt photo.
    ```
-   python3 ~/.agents/skills/receipt-note/render_card.py --spec card.json --out card.png
+   python3 ~/.agents/skills/booking-confirmation-note/render_card.py --spec card.json --out card.png
    ```
    `card.json`:
    ```

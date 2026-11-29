@@ -1,6 +1,6 @@
 ---
 name: itinerary-sync
-description: Write Chaehan's travel dates and his flight, train, hotel, apartment and rental-car bookings into travel.md, travelitinerary.csv and the year's Evernote itinerary note in one pass, inferring the itinerary rows from a booking's own dates. Runs in opencode on DeepSeek with the Evernote MCP. Use when Chaehan states travel dates or moves one in chat, mentions or forwards a booking, or right after the receipt-note skill has made a booking note.
+description: Write Chaehan's travel dates and his flight, train, hotel, apartment and rental-car bookings into travel.md, travelitinerary.csv and the year's Evernote itinerary note in one pass, inferring the itinerary rows from a booking's own dates. Runs in opencode on DeepSeek with the Evernote MCP. Use when Chaehan states travel dates or moves one in chat, mentions or forwards a booking, or right after the booking-confirmation-note skill has made a note.
 ---
 
 # itinerary-sync

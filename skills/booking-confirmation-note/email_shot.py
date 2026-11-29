@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Screenshot an email (or a saved web page) to a tight-cropped PNG.
 
-Used by the receipt-note skill: when a confirmation email's own HTML is
+Used by the booking-confirmation-note skill: when a confirmation email's own HTML is
 available, the note carries the email itself, not a rebuilt card. An .eml
 file is parsed for its HTML part; an --html file is rendered as it is.
 
