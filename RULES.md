@@ -2653,6 +2653,7 @@ Work that inspects or verifies a result produces scratch: browser screenshots, t
 - Run `git status` before finishing. Delete the untracked paths that are yours. Do not leave them for the user to clear, and never commit them.
 - Keep the files the user asked for, and the tracked artifacts the task legitimately changes. Only your scratch goes away.
 - When a scratch artifact is worth keeping, say so and leave it on purpose.
+- A file made for one step of a larger task (a review page for one batch, the table a migration check reads, the check itself) is scratch of that task even when it is committed. The commit that closes the step deletes it, together with any test that reads only it, and sweeps the pointers to it (rule 71). Failure 278: the RULES.md redesign left 22 review pages and tables in socrates `docs/` for four days after its phases ended.
 - What the user asks to delete is deleted, never first copied into a new file. When an instruction needs it as a model, the few lines it needs are quoted in that instruction. Failure 198 in `agent/failures.md`: before trashing the experiment notes A and B, the agent saved both as docs files no one asked for.
 
 Failure mode: the task and the commit are clean, but the tree still holds untracked screenshots and temp files, and a server is still listening.
@@ -2661,7 +2662,7 @@ Stated 2026-09-30: "always cleanup after such experiments".
 
 Neighbours: rules 163 and 203.
 
-Evidence: failure 198, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
+Evidence: failures 198 and 278, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
 
 ### 91. The banned-token sweep is a step on the finished draft, not an intention
 
