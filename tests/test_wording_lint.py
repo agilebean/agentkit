@@ -246,6 +246,14 @@ def test_a_bold_lead_in_flags_and_a_bold_line_alone_passes() -> None:
     assert not any("bold lead-in" in fix for _l, _lv, _m, fix in _rhythm("| **$2676** | 3 CBM |"))
 
 
+def test_the_failure_registers_field_labels_are_not_bold_lead_ins() -> None:
+    for entry in ("**Principle.** A claim is checked.\n",
+                  "**Why it happened.** The comparison matched headings.\n"):
+        assert not any(fix == wording.BOLD_FIX for _l, _lv, _m, fix in _rhythm(entry)), entry
+    hits = _rhythm("**No gate on replies.** The hook runs.\n")
+    assert any(fix == wording.BOLD_FIX for _l, _lv, _m, fix in hits)
+
+
 def test_a_thousand_separator_flags() -> None:
     hits = _rhythm("The visit cost KRW 254,860.")
     assert any(level == "flag" and "254,860" in match for _l, level, match, _f in hits)
