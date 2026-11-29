@@ -1,6 +1,6 @@
 ---
 name: grill-instruct
-description: Guide the user through writing agent instruction files or skill files. Asks clarifying questions one at a time to resolve ambiguities that would otherwise become prediction-as-prior wording causing silent data skips. Use when creating, editing, or reviewing agent instructions, skill files, system prompts, or workflow definitions.
+description: Guide the user through writing agent instruction files or skill files. Asks clarifying questions one at a time to resolve ambiguities that would otherwise become prediction-as-prior wording causing silent data skips. Use when creating, editing, or reviewing agent instructions, skill files, system prompts, or workflow definitions, and when the user wants a plan or design stress-tested or says "grill me".
 ---
 
 # Grill-Instruct: Write Bias-Safe Agent and Skill Instructions
@@ -250,8 +250,12 @@ Use when the user says any of:
 - "update the agent instructions..."
 - "fix the agent that missed..."
 - or describes a workflow an agent should perform
+- "grill me", or asks to stress-test a plan or a design
+
+A plan or a design is grilled with Phase 1 alone: walk every branch of its
+decision tree, settle first the decisions that others depend on, and keep
+asking until the user confirms shared understanding. Phases 2 and 3 apply
+when the result of the plan is instruction text.
 
 Do not use for:
-- Writing application code (use TDD skill)
-- Stress-testing a plan (use grill-me)
-- Creating issues from a plan (use to-issues)
+- Writing application code (use the tdd skill)

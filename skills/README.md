@@ -6,7 +6,7 @@ the first is ours to edit.
 | Family | Lives in | Edited |
 |---|---|---|
 | This repo, one folder per skill, symlinked to `~/.agents/skills/<name>` | `agentkit/skills/<name>/` | yes, here |
-| An upstream collection (writing, TDD, triage, prototyping, handoff, grill-me, caveman, diagnose, find-skills, zoom-out and their kin) | plain folders in `~/.agents/skills/`, installed by `setup-matt-pocock-skills` | no, they carry their own docs |
+| Five upstream skills from mattpocock/skills: `diagnose`, `handoff`, `improve-codebase-architecture`, `prototype`, `tdd` | plain folders in `~/.agents/skills/`, listed in `~/.agents/.skill-lock.json` | no; since 2026-11-29 `improve-codebase-architecture` holds the two format files it links, which came from the deleted `grill-with-docs` |
 
 ## The rule
 
@@ -29,7 +29,7 @@ code's design in the skill: the project README is the source and drifts first.
 | `evernote` | reads, writes, searches and appends Evernote notes by title through the Thrift CLI; one label keeps its place, its value follows it | `briefs/`, `scripts/` |
 | `foyer-claim` | one PDF per provider from the day's scans, a patient page with each invoice and the total, filed in the claims folder | `scripts/` |
 | `gmail-setup` | sends and reads Gmail, including the KUBS mailbox `chaehanso@korea.ac.kr`; re-consents OAuth | `scripts/`; `README.md` at the repo root |
-| `grill-instruct` | asks one question at a time to write agent instruction or skill files without prediction-as-prior wording | — |
+| `grill-instruct` | asks one question at a time to write agent instruction or skill files without prediction-as-prior wording, and stress-tests a plan or design ("grill me") | — |
 | `hanji` | reads and writes Hanji notes through the local `hanji` CLI and `hanji_note.py`, with images, tags and versions | `scripts/` |
 | `itinerary-sync` | writes a booking's dates into `memory/travel.md`, `travelitinerary.csv` and the year's itinerary note in one pass | `scripts/`, socrates `memory/travel.md` |
 | `kubs-deck` | builds, fixes and verifies the E01-E08 Keynote decks; deckcheck runs before any install | socrates session folders |

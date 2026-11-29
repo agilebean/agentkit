@@ -3104,6 +3104,8 @@ Failure mode, 2026-10-07: the Kobe beef block said "nothing rated 3.5 or higher 
 
 **His own examples are rows.** A summary of a person ("does what you ask", "never offers") is tested against every example his message gives before it is written; one example against it rewrites the summary (failure 261 in socrates `agent/failures.md`).
 
+**A coverage claim is a sweeping claim, and the steps of the covered text are its rows.** Before a reply says one text covers, duplicates or makes another redundant ("RULES.md already holds it", "the other skill does it"), read both. Set each step of the covered text beside the line of the covering text that does it, and read the covering text's own scope lines. A step with no line, or a scope line that sends the job elsewhere, makes the claim false, and the reply then says what the covered text adds. A matching heading is not a matching step (failure 268 in socrates `agent/failures.md`).
+
 Neighbours: rules 121, 158 and 222.
 
 Evidence: the entry "Evidence for rule 122" in socrates `agent/failures.md`.
