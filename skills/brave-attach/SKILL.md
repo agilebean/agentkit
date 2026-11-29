@@ -1,6 +1,6 @@
 ---
 name: brave-attach
-description: Start Brave with remote debugging and attach a Selenium driver on macOS, then work inside a signed-in page (a site builder, a dashboard, a console) to change a setting and test it. Use before any browser-automation task (email-digest unsubscribe, invoice-admin Google Ads download, a Dorik or Search Console setting) or to debug "cannot connect to Brave / chromedriver" errors.
+description: Start Brave with remote debugging and attach a Selenium driver on macOS. Use before any browser-automation task (email-digest unsubscribe, invoice-admin Google Ads download) or to debug "cannot connect to Brave / chromedriver" errors.
 ---
 
 # agentkit Brave attach check
@@ -14,11 +14,11 @@ description: Start Brave with remote debugging and attach a Selenium driver on m
 ## Working in a page
 
 1. Pick the tab by its URL. List `d.window_handles`, switch to each, and keep
-   the one whose `d.current_url` has the host you need (`app.dorik.com`). A
-   tab Chaehan names is that tab; never pick one by its position (RULES.md 88).
+   the one whose `d.current_url` has the host you need. A tab Chaehan
+   names is that tab; never pick one by its position (RULES.md 88).
 2. Find the screen by its label. When the service's help names a path
-   ("Settings → Custom Domain"), search the page's text for each label in
-   turn, `d.find_elements("xpath", "//*[contains(normalize-space(.), 'Custom Domain')]")`,
+   ("Settings → Domains"), search the page's text for each label in
+   turn, `d.find_elements("xpath", "//*[contains(normalize-space(.), 'Domains')]")`,
    click the innermost match, and read `document.body.innerText` again. Try the
    site's settings, its gear and its menu entries before you conclude the label
    is missing. Asking Chaehan where a label is comes last, after that search,
