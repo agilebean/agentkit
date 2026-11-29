@@ -87,8 +87,13 @@ DEPTH = re.compile(
     r"investigat\w*|prompt\w*|write|draft\w*|summar\w*|find|search\w*|show|links?|table|"
     r"step by step|walk me)\b", re.I)
 # A message that asks for a short answer sets the length whatever its word count.
+# "Short", "brief" and "too long" count only when they are about the reply: a
+# research request such as "find short weekly rooms" asks for depth, not brevity.
 CONCISE = re.compile(
-    r"\b(?:concise(?:ly)?|short(?:er)?|brief(?:ly)?|too verbose|less verbose|too long|tl;?dr|"
+    r"\b(?:concise(?:ly)?|briefly|less verbose|tl;?dr|"
+    r"keep it short|be short|be brief|make it short(?:er)?|in short|"
+    r"(?:short|shorter|brief)\s+(?:answer|reply|version|response)|"
+    r"(?:this|that|it|your answer)(?:\s+(?:is|was|'s))?\s+too (?:long|verbose)|"
     r"(?:just\s+)?a sentence or two|"
     r"(?:just\s+)?(?:a\s+)?(?:one|two|1|2|1-2|1 to 2|one or two)\s+sentences?)\b", re.I)
 REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
