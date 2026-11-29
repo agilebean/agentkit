@@ -46,6 +46,14 @@ const FALLBACK_MODEL = "deepseek-flash"
 
 /** Consecutive connection failures in one session before the session moves. */
 export const FALLBACK_AFTER = 4
+/**
+ * Consecutive response timeouts before the session moves: one. A step that
+ * receives no chunk for the provider's chunkTimeout is the failure measured on
+ * 2026-11-29, five of them at 907 to 1775 s each in one session, 105.7 min in a
+ * week. The runner retries a timed-out request up to three times on the same
+ * route, so without the switch a four-minute silence still costs a quarter hour.
+ */
+export const FALLBACK_AFTER_TIMEOUT = 1
 /** Retry gaps the runner waits before attempts 2, 3 and 4 (retry.ts schedule). */
 export const RETRY_GAPS_MS = [2_000, 4_000, 8_000]
 /** Wait before the attempt that runs on the fallback model. */
@@ -68,13 +76,23 @@ export const TURN_END = new Set([
 const STORAGE_PREFIX = "agentkit.provider-failover:"
 const LOG_PATH = join(homedir(), ".local/share/opencode/log/provider-failover.log")
 
-// The class that actually ends sessions. A header or chunk timeout is a
-// different failure — it already carries its own attempt ceiling in the runner —
-// and must not move the session off the gateway.
+// The class that actually ends sessions. A response timeout is handled by its
+// own counter below: the runner's ceiling for a timed-out request is three
+// retries on the same route, which on 2026-11-29 cost 907 to 1775 s per step
+// before the turn died.
 const CONNECTION_FAILURE =
   /ECONNRESET|ECONNREFUSED|socket connection was closed|other side closed|fetch failed|connection refused|network connection lost/i
 
 export type ModelRef = { providerID: string; id: string; variant?: string }
+
+// A response timeout is not a reset and keeps its own counter, but it must move
+// the session too: on 2026-11-29 the gateway's 15-minute chunk limit produced
+// five `Timed out waiting for response data` steps of 907 to 1775 s, and the
+// runner's three retries on the same route ended the turn in an error each time.
+const TIMEOUT_FAILURE = /timed out waiting for response/i
+
+export const isTimeoutFailure = (error: { type?: string; message?: string } | undefined): boolean =>
+  error?.type === "provider.transport" && TIMEOUT_FAILURE.test(error.message ?? "")
 
 export const isConnectionFailure = (error: { type?: string; message?: string } | undefined): boolean =>
   error?.type === "provider.transport" && CONNECTION_FAILURE.test(error.message ?? "")
@@ -103,6 +121,7 @@ export default Plugin.define({
   id: "agentkit.provider-failover",
   async setup(ctx) {
     const failures = new Map<string, number>()
+    const timeouts = new Map<string, number>()
     const switched = new Map<string, Failover>()
     const stop = new AbortController()
 
@@ -121,6 +140,7 @@ export default Plugin.define({
     const forget = async (sessionID: string) => {
       switched.delete(sessionID)
       failures.delete(sessionID)
+      timeouts.delete(sessionID)
       await ctx.storage.remove(key(sessionID)).catch(() => undefined)
     }
 
@@ -168,6 +188,14 @@ export default Plugin.define({
           if (switched.has(input.sessionID)) return
           if (isQuotaFailure(input.error)) {
             log(`quota ${input.sessionID} ${(input.error.message ?? "").slice(0, 160)}`)
+            if (await failover(input.sessionID, model)) input.decision = { retry: true, delay: SWITCH_DELAY_MS }
+            return
+          }
+          if (isTimeoutFailure(input.error)) {
+            const count = (timeouts.get(input.sessionID) ?? 0) + 1
+            timeouts.set(input.sessionID, count)
+            log(`timeout ${input.sessionID} attempt=${input.attempt} consecutive=${count} ${(input.error.message ?? "").slice(0, 160)}`)
+            if (count < FALLBACK_AFTER_TIMEOUT) return
             if (await failover(input.sessionID, model)) input.decision = { retry: true, delay: SWITCH_DELAY_MS }
             return
           }
