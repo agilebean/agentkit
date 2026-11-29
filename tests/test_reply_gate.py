@@ -176,3 +176,46 @@ def test_a_hand_run_on_a_draft_is_not_logged(monkeypatch, tmp_path) -> None:
     p.write_text(BAD + "\n")
     assert gate.main([str(p)]) == 2
     assert not (tmp_path / "log.jsonl").exists()
+
+
+# The length check (failure 270): a message that asks one thing gets one or two
+# sentences, and a reply past REPLY_MAX_WORDS goes back once with that instruction.
+LONG = " ".join(["Keep Maximize Conversions for the last two days of the campaign."] * 14)
+ASK = "is it too risky to switch the bid strategy with only 2 days remaining?"
+
+
+def test_a_long_reply_to_a_one_thing_message_goes_back(monkeypatch, capsys, tmp_path) -> None:
+    code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ASK), _said("a1", LONG)])
+    assert code == 2
+    text = json.loads(out)["text"]
+    assert "one or two sentences" in text and f"{len(LONG.split())} words" in text
+    assert records[-1]["length"] is True and records[-1]["blocked"] is True
+
+
+def test_a_request_for_depth_or_a_long_message_sets_no_length(monkeypatch, capsys, tmp_path) -> None:
+    for i, ask in enumerate(["explain why the learning period resets", "list all rooms near the pool",
+                             " ".join(["word"] * (gate.PROMPT_MAX_WORDS + 1))]):
+        code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user(f"u{i}", ask), _said(f"a{i}", LONG)])
+        assert (code, out) == (0, "") and records[-1]["length"] is False
+
+
+def test_a_short_reply_and_the_second_pass_pass_the_length_check(monkeypatch, capsys, tmp_path) -> None:
+    assert _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ASK), _said("a1", GOOD)])[:2] == (0, "")
+    marked = [_user("u1", ASK), _said("a1", LONG), _user("u2", "The reply gate ...", {gate.MARK: {"for": "a1"}}), _said("a2", LONG)]
+    assert _run_opencode(monkeypatch, capsys, tmp_path, marked)[:2] == (0, "")
+
+
+def test_the_claude_code_prompt_is_the_last_typed_message(monkeypatch, capsys, tmp_path) -> None:
+    t = _transcript(tmp_path, LONG)
+    assert gate.prompt_from_transcript(str(t)) == "Is another session due?"
+    decision = json.loads(_run_stop(monkeypatch, capsys, tmp_path, {"transcript_path": str(t)}))
+    assert decision["decision"] == "block" and "one or two sentences" in decision["reason"]
+
+
+def test_a_bare_go_on_inherits_the_request_it_continues(monkeypatch, capsys, tmp_path) -> None:
+    # "go on" after "find more 33m2 links ... at least 10 locations" is that list request (2026-11-27)
+    asked = [_user("u1", "find more 33m2 links with current prices per week, at least 10 locations"),
+             _said("a1", "Timed out."), _user("u2", "go on"), _said("a2", LONG)]
+    assert _run_opencode(monkeypatch, capsys, tmp_path, asked)[:2] == (0, "")
+    offered = [_user("v1", ASK), _said("b1", GOOD), _user("v2", "yes do it"), _said("b2", LONG)]
+    assert _run_opencode(monkeypatch, capsys, tmp_path, offered)[0] == 2
