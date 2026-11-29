@@ -151,7 +151,7 @@ sqlite3 ~/.local/share/opencode/opencode.db \
 
 Then read the row: `type = 'user'` is a message, an assistant row whose tool part is named `question` carries an answer. Run it for the full phrase list before claiming the table is complete.
 
-- **Korean place name**: write Kangnam, not Gangnam (강남), in every reply, note and file name (2026-11-29).
+- **Korean place name**: write Gangnam for 강남, the form on station, road and map signs since Korea changed its romanization in 2000; Kangnam survives in older institution names such as Kangnam University (2026-11-29).
 
 ## The wording instances
 
