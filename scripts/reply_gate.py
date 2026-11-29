@@ -20,16 +20,16 @@ Usage:
   reply_gate.py --opencode          opencode plugin: {"session", "parent", "messages"} on stdin
   reply_gate.py [--strict] FILE | - a draft by hand: the text in a file or on stdin
 
-The gate also checks length against the turn's message (core 1, RULES.md 21):
-only a message that asks for a short answer (CONCISE) sends a reply past
-REPLY_MAX_WORDS back, with the instruction to send the answer in one or two
-sentences. A message of PROMPT_MAX_WORDS or fewer with no word that asks for
-depth (DEPTH: explain, why, research, options, list, all, a plan, a draft)
-looks like it asks one thing, and a long reply to it is only logged as
-`one_thing_long` so its rate can be measured, never sent back. A message of
+Length never sends a reply back. The budget goes in before the reply:
+`reply_budget.py` reads the turn's message from Claude Code's
+UserPromptSubmit hook and from the opencode plugin, and both append one line
+that names the length. The gate only records whether the reply kept that
+budget: `budget_words` and `over_budget` in its log line. A message of
 CONTINUATION_WORDS or fewer ("go on", "yes do it") is read with the request
-before it. On 2026-11-29, 3 of 13 DeepSeek replies went back and none of their
-messages asked for a short answer (Chaehan, 2026-11-29).
+before it. On 2026-11-29, 3 of 13 DeepSeek replies went back for length and
+none of their messages asked for a short answer; the budget line replaced
+that send-back (Chaehan, 2026-11-29: "the reprompt for a short answer is
+stupid. you must find a better mechanism").
 
 A reply with a flag is sent back once, and the agent posts it again, rewritten.
 Claude Code gets {"decision": "block"} with the hits as the reason. The
@@ -49,7 +49,7 @@ in ~/.cache/agentkit/reply-gate/claims/, pruned after 30 days) gates it, and
 every other run passes it.
 
 Every harness run appends one line to ~/.cache/agentkit/reply-gate/log.jsonl
-(words, flags, warns, length, one_thing_long, blocked), the record that shows
+(words, flags, warns, budget_words, over_budget, blocked), the record that shows
 whether the standard is active; a run by hand on a draft is not logged. The
 gate fails open: an error is logged and the reply goes through (an opencode
 run exits 1).
@@ -64,6 +64,8 @@ import re
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 _LINT_PATH = Path(__file__).resolve().parent / "wording_lint.py"
 _spec = importlib.util.spec_from_file_location("wording_lint", _LINT_PATH)
@@ -227,11 +229,11 @@ def prompt_from_opencode(messages: list[dict]) -> str | None:
 
 
 def length_hit(prompt: str | None, text: str) -> tuple[int, int, bool, bool] | None:
-    """(the message's words, the reply's words, whether the message asked for a
-    short answer, whether it only looked like it asked one thing) when a reply
-    runs past REPLY_MAX_WORDS. Only the short-answer case sends the reply back;
-    the one-thing case is returned so the record can count it. A slash command
-    is a task, not a question, and sets no length."""
+    """The old length check, kept for the A/B measurement (`score_budget.py`),
+    never used by the gate: (the message's words, the reply's words, whether
+    the message asked for a short answer, whether it only looked like it asked
+    one thing) when a reply runs past REPLY_MAX_WORDS. A slash command is a
+    task, not a question, and sets no length."""
     if not prompt or prompt.lstrip().startswith("/") or "<command-name>" in prompt:
         return None
     asked, said = len(prompt.split()), len(text.split())
@@ -294,24 +296,13 @@ def blocks(hits, strict: bool) -> bool:
     return any(level == "flag" or strict for _l, level, _m, _f in hits)
 
 
-def reason(hits, text: str, long: tuple[int, int, bool, bool] | None = None) -> str:
+def reason(hits, text: str) -> str:
     lines = text.splitlines()
     rows = []
     for lineno, level, match, fix in hits[:MAX_LISTED]:
         where = lines[lineno - 1].strip()[:90] if 0 < lineno <= len(lines) else ""
         rows.append(f"- line {lineno}, {level} '{match}': {fix}. The line: \"{where}\"")
     more = f"\n- and {len(hits) - MAX_LISTED} more" if len(hits) > MAX_LISTED else ""
-    if long:
-        asked, said, concise = long[0], long[1], long[2]
-        posed = ("a message that asks for a short answer" if concise
-                 else f"a message of {asked} words that asks one thing")
-        listed = ("\nRewrite any of these lines that survive the cut:\n" + "\n".join(rows) + more) if rows else ""
-        return ("The reply gate (agentkit scripts/reply_gate.py, core 1) found that the reply runs "
-                f"{said} words for {posed}. "
-                "Send it again as one or two sentences: the answer with its decisive number, then the "
-                "consequence Chaehan could not deduce. The research, the branches and anything already "
-                "written to a file stay out; name a file or a commit inside the sentence. "
-                "Open with the answer itself and say nothing about the rewrite." + listed)
     return ("The reply gate (agentkit scripts/reply_gate.py, core 4) found these in the reply you just sent:\n"
             + "\n".join(rows) + more +
             "\nSend the reply again, whole, with each of these lines rewritten and every fact kept. "
@@ -327,19 +318,34 @@ def log(record: dict) -> None:
         pass
 
 
+def budget_of(prompt: str | None) -> tuple[str | None, int | None]:
+    """The turn's budget line and its word count, or (None, None). A budget
+    that fails never blocks the reply: length is recorded, not enforced."""
+    if not prompt:
+        return None, None
+    try:
+        import reply_budget
+        line = reply_budget.budget(prompt)
+        return line, reply_budget.budget_words(line)
+    except Exception:
+        return None, None
+
+
 def gate(text: str, record: dict, strict: bool, second_pass: bool, prompt: str | None = None) -> str | None:
-    """One harness run on one reply: logged, and the reason when it goes back."""
+    """One harness run on one reply: logged, and the reason when it goes back.
+    Only wording sends a reply back; length is recorded against the budget."""
     if second_pass:
         record["second_pass"] = True
     hits = check(text)
-    long = length_hit(prompt, text)
-    concise = bool(long and long[2])
-    record.update(words=len(text.split()), flags=sum(h[1] == "flag" for h in hits),
+    _line, budget_words = budget_of(prompt)
+    words = len(text.split())
+    record.update(words=words, flags=sum(h[1] == "flag" for h in hits),
                   warns=sum(h[1] == "warn" for h in hits),
-                  length=concise, one_thing_long=bool(long and long[3]))
-    record["blocked"] = bool(text.strip()) and (blocks(hits, strict) or concise) and not second_pass
+                  budget_words=budget_words,
+                  over_budget=bool(budget_words is not None and words > budget_words))
+    record["blocked"] = bool(text.strip()) and blocks(hits, strict) and not second_pass
     log(record)
-    return reason(hits, text, long if concise else None) if record["blocked"] else None
+    return reason(hits, text) if record["blocked"] else None
 
 
 def _record(harness: str) -> dict:
