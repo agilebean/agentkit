@@ -867,7 +867,7 @@ A chat reply, a note, a summary, a memory entry and a report are read by the sam
 **Shape.**
 
 1. Most replies are a few sentences and nothing else. Use a list, a heading or a table only for a real comparison or a sequence. A question with several parts gets several sentences in one flow.
-2. Report markers make a reply read as a report: a bold lead-in before a paragraph, a heading, a labelled premise ("The hole:"), a verdict or confidence label ("plausible, not established", "Confidence: moderate"), a section per part of the question, label prefixes ("Status:", "Why:"), telegraphic fragments, a third-person summary voice, and evidence packed into parentheses. Before sending, scan the finished draft for them, and say the same content in plain sentences.
+2. Report markers make a reply read as a report: a bold lead-in before a paragraph, a heading, a labelled premise ("The hole:"), a verdict or confidence label ("plausible, not established", "Confidence: moderate"), a section per part of the question, label prefixes ("Status:", "Why:"), telegraphic fragments, a third-person summary voice, and evidence packed into parentheses. A record's fixed field labels are its format, not a lead-in: the failure register keeps **Principle.**, **Instance.**, **Why it happened.** and **Fix.** (Chaehan, 2026-11-29: "keep the bold labels"), and the wording lint passes them. Before sending, scan the finished draft for them, and say the same content in plain sentences.
 3. A note reads the way the chat answer reads. When the chat version reads better, rewrite the note to match it before delivery.
 4. Ask what a knowledgeable friend would say, and in how many sentences, and write that. No list covers every case; common sense decides the shape.
 5. Every sentence is one a person would say. A metaphor, wordplay, personification, an invented phrase, a maxim that restates a number, and commentary about sources, documents or the agent's own process ("the label says", "the research shows") are not how people talk: they make the reader decode the text and mark it as machine-written (rule 2 lists the kinds). A named thing comes with its plain function in the same sentence: "Form 1000" is "the form a state government writes to recommend you".
@@ -4237,14 +4237,7 @@ Never copy the file and edit the copy. A copy is not reuse, whatever percentage
 survives the edit: it is two programs that will disagree within a month, and the
 check that protects the original protects nothing in the copy.
 
-Claude Code and opencode are two callers of one program, never two programs.
-Neither loads the other's hooks or plugins, so a behaviour both need gets one
-trigger per harness, and the trigger holds only what needs that harness's API:
-the event it listens for, the read of the session, the send of the result. Every
-decision (what is read, what is left alone, the check, the retry, the log) lives
-once, in the shared script both triggers call. A report of a new trigger names
-it as a caller of the shared code ("opencode now calls the same gate"), so the
-reader never takes it for a second copy.
+A harness's hook or plugin is a caller of the shared code, never a copy of it (rule 257).
 
 Reuse is measured on code. Colours, type sizes and page geometry are a project's
 design data and are meant to differ. The engine that draws them is not.
@@ -4262,13 +4255,11 @@ has to ask whether it exists.
 
 Instruction basis: 2026-10-20, the finance deck. Chaehan: "i don't want to copy -
 no duplicate code anywhere ever, this should be common sense!!!" and "we need to
-increase the reuse rate, i had hoped for 90%". 2026-11-29, the reply gate: "i
-have strongly requested that you claude use the same config as opencode and
-never do any duplication!"
+increase the reuse rate, i had hoped for 90%".
 
 Neighbours: rules 12 and 203.
 
-Evidence: failures 91 and 269, and the entry "Evidence for rule 196", in socrates `agent/failures.md`.
+Evidence: failure 91, and the entry "Evidence for rule 196", in socrates `agent/failures.md`.
 
 ### 197. A stated plan is applied, and a variant of a live element is not a new element
 
@@ -5809,15 +5800,13 @@ Neighbours: rules 41 and 45.
 
 Evidence: the entry "Evidence for rule 256" in socrates `agent/failures.md`.
 
-### 257. Instructions live in opencode files; a CLAUDE.md is an import stub
+### 257. One config serves every harness and every provider; a harness's own file only points to it
 
-Every agent instruction has one home among the opencode files: a rule every
-agent follows goes into `agentkit/RULES.md`, a core step into
-`agentkit/AGENTS.md`, one project's workflow into that repo's
-`.opencode/agents/<name>.md` or its `AGENTS.md`, a procedure into a skill, a
-trigger into a command. A rule that would hold for any agent is never written
-into a project agent such as Socrates; the project file keeps only its own
-workflow and points to the rule by number.
+Every agent reads one config, whichever harness runs it (Claude Code, opencode, OpenChamber, Codex, Gemini, Cursor) and whichever provider serves its model (Anthropic, DeepSeek, OpenAI, Google). Each instruction, skill, command and check has one home: a rule every agent follows goes into `agentkit/RULES.md`, a core step into `agentkit/AGENTS.md`, one project's workflow into that repo's `.opencode/agents/<name>.md` or its `AGENTS.md`, a procedure into a skill, a trigger into a command, and the logic of a check or a hook into a script in `agentkit/scripts/`. A rule that would hold for any agent is never written into a project agent such as Socrates; the project file keeps only its own workflow and points to the rule by number.
+
+A harness reaches that home by the route it supports, and the route adds nothing of its own: a symlink (`~/.claude/skills`, `~/.config/opencode/commands`, `~/.config/opencode/AGENTS.md`), an `@` import stub (each CLAUDE.md, a GEMINI.md), or a trigger that calls the shared script. A harness's own file is limited to what that harness alone reads and the home cannot say for it: its permissions, its model and provider choice, its sandbox and its interface. A rule found in a harness's own rule folder (`~/.cursor/rules/`, a project's `.cursor/rules/`, an opencode agent file such as `agents/general.md` that is no link) is a second copy that drifts from the home. It moves into the home and leaves a link or an import behind in the turn it is found, and when its content conflicts with the home, the conflict goes to Chaehan first (core 6).
+
+Claude Code and opencode are two callers of one program, never two programs. Neither loads the other's hooks or plugins, so a behaviour both need gets one trigger per harness, and the trigger is limited to what needs that harness's API: the event it listens for, the read of the session, the send of the result. Every decision (what is read, what is left alone, the check, the retry, the log) lives once, in the shared script both triggers call. A report of a new trigger names it as a caller of the shared code ("opencode now calls the same gate"), so the reader never takes it for a second copy.
 
 Claude Code reads CLAUDE.md files only, so each one is a stub of `@` imports
 of those opencode files and nothing else. Correcting, optimizing or extending
@@ -5834,11 +5823,14 @@ gains the `@` import line and nothing else.
 Instruction basis, 2026-11-06: "i want that claude when optimizing edits not
 claude.md files but the opencode config files for agents rules etc" and "any
 agent rule that should be applied for every agent should be in agentkit, not
-in a specific agent like socrates".
+in a specific agent like socrates". 2026-11-29, after the reply gate: "i have
+strongly requested that you claude use the same config as opencode and never do
+any duplication!" and "generalize for all requests that you always avoid the
+duplication for different LLM providers, there is only one config to be used".
 
-Neighbours: rules 1 and 23.
+Neighbours: rules 1, 23 and 196.
 
-Evidence: failure 224, and the entry "Evidence for rule 257", in socrates `agent/failures.md`.
+Evidence: failures 224 and 269, and the entry "Evidence for rule 257", in socrates `agent/failures.md`.
 
 ### 258. A credential file is the credential: a refresh is written back where it happens, and a dead token is a consent problem
 
