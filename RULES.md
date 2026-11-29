@@ -962,6 +962,17 @@ sent seven paragraphs, and elsewhere read core 1's moves as a minimum ("the
 default format is answer + 2-3 facts + one reversing fact"); across 145
 DeepSeek replies to messages of 60 words or fewer, 67 ran past 120 words.
 
+The reply gate sends a long reply back only when Chaehan's message asks for a
+short answer ("concise", "1-2 sentences", "this is too long"). A reply to a message
+that only looks like one thing is logged and goes out as written, because a
+send-back reaches Chaehan after the reply is read and costs a model turn. On
+2026-11-29 the inferred check sent 3 of 13 DeepSeek replies back in an hour,
+two of them corrections inside a task and one a decision question that the
+decision form answers in four sentences. Chaehan's words: "you overdid it with
+the gate. now every deepseek request in openchamber is followed by such an
+automatic message which triggers more processing and it doesn't make sense as
+it was already processed".
+
 **Every part of the question gets its own verdict, and a mechanism is not a
 verdict.** A yes/no question opens with the yes or the no, except one that
 asks whether the user's amount is enough, which opens with the norm (next
