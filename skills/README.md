@@ -66,6 +66,8 @@ These paths are symlinks into agentkit. Edit the source file, never the link.
 - `~/.config/opencode/AGENTS.md` and `~/.config/opencode/agents/agentkit.md` → `agentkit/AGENTS.md` (the file every agent loads)
 - `~/.agents/skills/<name>/` → `agentkit/skills/<name>/`
 - `~/.config/opencode/commands/<name>.md` → `agentkit/commands/<name>.md`
+- `~/.gemini/GEMINI.md` → `agentkit/gemini/GEMINI.md` (the import stub Antigravity and Gemini load)
+- `~/.gemini/config/skills` → `~/.agents/skills` (Antigravity's skills)
 
 A project's `.opencode/agents/*.md` is not linked and is edited in place. Cross-project skills, commands and rules live in agentkit; a project repo holds only its own workflow. agentkit is public, so a skill whose instructions quote Chaehan's private life or other people's data (grades, names) keeps its instructions in socrates `skills/<name>/`, linked with `ln -sfn ~/Software/Prototypes/socrates/skills/<name> ~/.agents/skills/<name>`; its scripts may stay in agentkit. Publish a skill with `ln -sfn ~/Software/Prototypes/agentkit/skills/<name> ~/.agents/skills/<name>` and a command with `ln -sfn ~/Software/Prototypes/agentkit/commands/<name>.md ~/.config/opencode/commands/<name>.md`. A command fits a step the user triggers on a fixed input; a skill fits a task the agent must recognize from a request.
 
