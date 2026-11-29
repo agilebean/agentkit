@@ -237,7 +237,6 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 - **Nominalization** ("the implementation of"): use the verb.
 - **Trade slang**: write the plain word for the thing.
 - **Non-Latin name without its reading** (Japanese, for example): give the romanized reading first.
-- **Romanised Korean place name**: spell it the way Chaehan does, Kangnam for Gangnam (강남), in every reply, note, table and file name, and correct an agent-written artifact that still says Gangnam when it is next touched (2026-11-29: "Kangnam not Gangnam!!!").
 - **Program's own name in a reply about it**: say what the code does for the reader.
 - **Cleverness that needs a pause**: say it plainly. Test: could the user ask "what does this mean?"
 - **Explanatory preamble or embedded justification** ("since we will book soon", "the quote is two months old, so"): state the fact the reader needs in its own sentence, or cut it.

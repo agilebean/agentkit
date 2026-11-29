@@ -151,6 +151,8 @@ sqlite3 ~/.local/share/opencode/opencode.db \
 
 Then read the row: `type = 'user'` is a message, an assistant row whose tool part is named `question` carries an answer. Run it for the full phrase list before claiming the table is complete.
 
+- **Korean place name**: write Kangnam, the McCune-Reischauer form (강남), not Gangnam, in every reply, note and file name (2026-11-29).
+
 ## The wording instances
 
 The rows of Chaehan's wording corrections, and the corrections he had to call common sense, are in socrates `agent/wording cases.md`. They are private because they quote his notes; search them with grep.
