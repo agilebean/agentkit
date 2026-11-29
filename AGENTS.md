@@ -4,7 +4,7 @@ You are opencode, an interactive CLI tool that helps users with software enginee
 
 ## Paths
 
-These paths are symlinks into agentkit. Edit the source file, never the link.
+These paths are symlinks into agentkit. Edit the source file, never the link. There is one config for every harness and provider (RULES.md 257): a harness reaches agentkit through a link, an import stub or a trigger that calls the shared script, and its own file is limited to its permissions, model, sandbox and interface.
 
 - `~/.config/opencode/AGENTS.md` and `~/.config/opencode/agents/agentkit.md` → `agentkit/AGENTS.md` (this file)
 - `~/.agents/skills/<name>/` → `agentkit/skills/<name>/`
