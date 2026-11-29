@@ -479,7 +479,8 @@ When working on **new scope**: features, behavior-changing refactors, integratio
 ### Strict TDD
 
 - **No new production behavior** without a **preceding failing test**: red → smallest change to pass → refactor with the fast suite green.
-- **Bugfixes:** add a failing regression test (or fixture-driven test) that reproduces the bug **before** fixing production code.
+- Load the `tdd` skill before the first test of a slice. This section sets the cycle per slice, and the skill runs it one test at a time inside the slice.
+- **Bugfixes:** add a failing regression test (or fixture-driven test) that reproduces the bug **before** fixing production code. A bug whose cause is still unknown goes through rule 167 and its `diagnose` step first.
 - Keep CI / default `pytest` fast and deterministic; use fixtures and fakes. Use network, headed browser, live mail/APIs only where the plan and `pytest` markers say so (e.g., `@pytest.mark.e2e` skipped in CI).
 - "Done" = mergeable only when the full fast suite passes (and e2e policy matches the repo).
 
@@ -3775,6 +3776,8 @@ Evidence: failures 63 and 84, and the entry "Evidence for rule 166", in socrates
 A symptom that has been seen before is looked up first: the work's own failure register (`agent/failures.md` in the socrates repo, the equivalent file elsewhere) by the symptom's own text, and the newest server log by the failure's own words. Both answer what the agent is about to theorise, and both answer in the system's language rather than the agent's.
 
 The order is fixed: the register for the same symptom, the log for the failure's message, the running process for its paths, and only then a hypothesis. A hypothesis formed before those three reads is not a diagnosis; the repairs built on it (a version comparison, a provider switch, a reinstall) leave the cause untouched, because none of them touches what was never read.
+
+When the three reads leave the cause open, load the `diagnose` skill and follow its loop from the reproduction to the regression test. Its hypotheses are formed only after those three reads.
 
 Where the failure message carries an instruction - create a new key, re-authorise, restart - that instruction is executed before any mechanism is constructed.
 
