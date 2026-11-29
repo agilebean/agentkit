@@ -56,7 +56,7 @@ Search for messages from each provider email in the Awaiting table, since the la
 
 ### 3. Process each reply
 
-- **Quote in PDF attachment**: save to working folder, run `markitdown "file.pdf" -o "YYYY-MM-DD Company Quote $X.md"`, rename PDF to match, extract metrics from the `.md` output
+- **Quote in PDF attachment**: save to working folder, run `markitdown "file.pdf" -o "YYYY-MM-DD Company Quote $X.md"`, rename PDF to match, extract metrics from the `.md` output. Delete the files Chaehan says to delete, and keep no `.md` for a document he removed
 - **Quote in email body**: extract metrics directly from the email text
 - **Generic info only (no price)**: note in Status column, follow up with item list link if appropriate
 - **No reply**: leave Status unchanged
@@ -79,6 +79,7 @@ What changed since last update: new quotes received, status changes, follow-ups 
 - Metric columns are determined during onboarding
 - Merge related metrics with ` - ` to reduce width: `Volume - Price`
 - The last metric column is the normalized comparison metric (e.g., Per CBM, $/month, $/unit)
+- Rows run with the quotes still awaited first, then by the normalized metric, highest Per CBM first, and rejected quotes last
 - Declare defaults once above the table (e.g., "Defaults: door-to-door, customs included, destination Seoul"). Do not add columns for declared defaults. Note deviations in Evaluation.
 - Evaluation: factual, concise. Prefix with `REJECTED.` for rejected quotes. Multiple sentences allowed when the deviation needs explanation.
 
