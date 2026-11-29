@@ -140,144 +140,144 @@ Read the section you need by its line range; never read the whole file (199 KB).
 | 3073–3076 | ### 119. A work item that has converged to minor corrections commits without an ask |
 | 3077–3086 | ### 120. A rule of thumb the user states in passing is the payload — store it in the domain's memory file that turn |
 | 3087–3096 | ### 121. A source read for extraction is read to its end: every message, row and month in it |
-| 3097–3110 | ### 122. A sweeping claim is tested against the data it summarizes, row by row |
-| 3111–3122 | ### 123. Anything the user reads is written in a language he reads; a Japanese-only artifact is unreadable |
-| 3123–3136 | ### 124. Before asking the user to supply something, search the record — he may already have given it |
-| 3137–3150 | ### 125. A placed object is verified as the whole slide, not by its own metrics |
-| 3151–3160 | ### 126. A change carries its landing into the next step, computed, not flagged |
-| 3161–3178 | ### 127. Shared attributes become a table, and a summary relates its parts |
-| 3179–3188 | ### 128. A clarification lands in the artifact that teaches it |
-| 3189–3198 | ### 129. A change that waits on the user's word is a live ask, never a log note |
-| 3199–3208 | ### 130. A named artifact is built to the user's specification, not to invented content |
-| 3209–3218 | ### 131. A page's title names it; a headline that restates the body is cut |
-| 3219–3230 | ### 132. An observation carries only to the conditions its mechanism depends on |
-| 3231–3238 | ### 133. A deck slide's page is white and full-page; art narrower than the page leaves transparent margins |
-| 3239–3248 | ### 134. A rebuild copies the deck's own reference geometry; the source material supplies content only |
-| 3249–3258 | ### 135. A standing requirement survives every new instruction |
-| 3259–3266 | ### 136. A specification applies to its class |
-| 3267–3274 | ### 137. Verification must be differential and able to fail |
-| 3275–3287 | ### 138. The user's own practice is read from his record, never filled in from the default |
-| 3288–3302 | ### 139. Iterative work ships a quick draft early |
-| 3303–3316 | ### 140. A specified edit lands before any investigation |
-| 3317–3332 | ### 141. A file that moves under a pass is re-read at its changed lines, never from the top of the world |
-| 3333–3346 | ### 142. The session works on the object the user named; an excluded target stays out |
-| 3347–3360 | ### 143. An element's presence in the file is not proof it is live — check the record that produced it before putting it to a vote |
-| 3361–3374 | ### 144. A terse instruction is read in the artifact's own domain, and an artifact's own fields are never the instruction |
-| 3375–3389 | ### 145. A claim keeps its owner, and a test meant to separate two things must exclude one of them |
-| 3390–3405 | ### 146. A missing integration is reconnected through the service's own API, before it is reported as a blocker |
-| 3406–3417 | ### 147. A correction about how something should look becomes a per-instance computation, never a constant |
-| 3418–3433 | ### 148. An instruction to consolidate is a move: the source artifact retires in the same turn |
-| 3434–3447 | ### 149. Width is spent where it removes height, and nowhere else |
-| 3448–3460 | ### 150. Deliverable content is created in its home folder from the first write |
-| 3461–3474 | ### 151. A learner handout is written in the course's own register, and only what is meant to be read |
-| 3475–3488 | ### 152. An artifact cut from a source is verified page by page against the source, and its own declared spec is the check's input |
-| 3489–3501 | ### 153. An artifact's owner is the carrier that lists it, not the session whose end announces it |
-| 3502–3511 | ### 154. The column of interest sits within the first three after the identifier |
-| 3512–3521 | ### 155. A copied page is not a reference: its construction is checked against the values file, and the leftovers it carries are removed |
-| 3522–3531 | ### 156. A probe box must bound the object, and a rebuild is verified on the element that changed |
-| 3532–3552 | ### 157. A label already in the line keeps its place; the value is appended after it |
-| 3553–3571 | ### 158. A multi-limb test is stated limb by limb; a negation of the whole rule is a false claim |
-| 3572–3591 | ### 159. A service procedure is presented only after its first branch is tested, and a contract change is read in the governing agreement |
-| 3592–3617 | ### 160. A framing the user names is researched before it is judged, and a criterion is run against the cases it must separate |
-| 3618–3632 | ### 161. A definition supplies the term's content; a format is not a definition, and a term is never defined by itself |
-| 3633–3652 | ### 162. A complaint about the agent's own change is resolved by that change's diff, not by a question |
-| 3653–3666 | ### 163. Nothing unreferenced is left behind; a removal sweeps the code only it reached |
-| 3667–3670 | ### 164. Uncommitted work found in the checkout is raised as a commit ask |
-| 3671–3686 | ### 165. A reading off a low-fidelity source is a reading, and it is confirmed before it judges a record |
-| 3687–3702 | ### 166. A shared GUI application is claimed before a run and released after it, and a run that dies inside `open` is a handoff failure |
-| 3703–3729 | ### 167. On a recurring symptom, the register, the log and the process are read before any hypothesis |
-| 3730–3741 | ### 168. Configuration paths come from the running process, never from an assumed filename |
-| 3742–3751 | ### 169. An error string identifies the process that raised it |
-| 3752–3759 | ### 170. Two errors are independent until something links them |
-| 3760–3769 | ### 171. A statement by the user about his own system is ground truth |
-| 3770–3781 | ### 172. Whether a release changed a mechanism is answered by three checks, in order |
-| 3782–3791 | ### 173. One command, then the user's editor |
-| 3792–3808 | ### 174. The second correction on a subject stores the learning in that turn |
-| 3809–3851 | ### 175. A comparison the user names is researched at its own products, and a blocked tool stops the answer instead of licensing a constructed one |
-| 3852–3863 | ### 176. A pending action is executed when the tool channel returns; only the user's editor is handed over |
-| 3864–3884 | ### 177. A standing constraint of the user's is loaded before options are compared, and an option that breaks it is not an option |
-| 3885–3915 | ### 178. A consumable's cost and benefit are computed at the user's serving size, never per litre, per package or per 100 ml |
-| 3916–3938 | ### 179. An artifact named as a kind carries that kind's affordances, not only its content |
-| 3939–3950 | ### 180. An artifact is delivered where its kind lives, not where the tool that made it lives |
-| 3951–3966 | ### 181. Every layer of a ported artifact is read or observed, and each layer's provenance is stated |
-| 3967–3976 | ### 182. A shared folder's change log is the cross-session channel |
-| 3977–3986 | ### 183. A delivery is stated where the reader looks, with the path, the time, and a check that it opens |
-| 3987–4011 | ### 184. A summary of a change names the movers, where they moved to, and what explains each one |
-| 4012–4031 | ### 185. A list on a page is composed to its own width, in one typeface at one size, with no explanatory tails |
-| 4032–4043 | ### 186. An image is drawn at its own aspect; a box of another shape crops its ink |
-| 4044–4053 | ### 187. A z-index is scoped to its stacking context, and a page's build layers are separate contexts |
-| 4054–4063 | ### 188. An element that animates on entry starts when the page appears; a click is not its trigger, and its duration parameter is honoured |
-| 4064–4080 | ### 189. A change to a documented system is recorded in the memory file in the same pass, never offered as a question |
-| 4081–4099 | ### 190. A check keys off the artifact in use, not an upstream source that has to be produced for it |
-| 4100–4109 | ### 191. An element that exists in the source is cut from the source, never redrawn |
-| 4110–4122 | ### 192. An image paints its own rectangle, background included |
-| 4123–4126 | ### 193. A fix to work from this session is amended into that commit, not stacked on top |
-| 4127–4138 | ### 194. "Replace A with B" removes A |
-| 4139–4183 | ### 195. Address the user as "you"; a record names Chaehan, never "he" |
-| 4184–4219 | ### 196. Code is written once, and a second project imports it |
-| 4220–4244 | ### 197. A stated plan is applied, and a variant of a live element is not a new element |
-| 4245–4277 | ### 198. A proposal opens with a header that says it is a plan, and closes with a suggestion to implement it |
-| 4278–4301 | ### 199. An option you present may not use a label the scheme does not have |
-| 4302–4325 | ### 200. A quantity that stands for a band is a range; compute its ends, never one representative |
-| 4326–4349 | ### 201. A chart or diagram you produced is shown in the reply, not only named |
-| 4350–4378 | ### 202. "Look at the reference, align to it" is a conformance pass that also deletes the superseded copies |
-| 4379–4407 | ### 203. Obsolete code is deleted by the change that obsoletes it |
-| 4408–4439 | ### 204. A pushed change is proved on its CI run, not on the machine that wrote it |
-| 4440–4465 | ### 205. A verification pass never writes the artifact the user presents from |
-| 4466–4499 | ### 260. A build modelled on a master takes the master's whole schema, not the fields the first draft needed |
-| 4500–4531 | ### 206. Prose never sits in a crowded last column; the evidence takes its own full-width line |
-| 4532–4547 | ### 207. An item published as open is checked against the user's own record first |
-| 4548–4590 | ### 208. A derived figure is recomputed for the use at hand, and the parts are checked against the total |
-| 4591–4617 | ### 209. An option search starts from the user's outcome and gates, never from the visible brand set |
-| 4618–4648 | ### 210. A requirements document names outcomes, never the technology that delivers them |
-| 4649–4666 | ### 211. A product is available when its page in the user's region sells it, never because a price renders |
-| 4667–4687 | ### 212. An effect size is read against the threshold its source publishes before any skepticism is attached to it |
-| 4688–4737 | ### 213. A description runs from the observed effect inward to the cause, then out to the consequence that matters |
-| 4738–4753 | ### 214. A cue is a word the user can hold, not a description of a sensation |
-| 4754–4765 | ### 215. The term a section is about goes in its heading, and the section opens with one line |
-| 4766–4789 | ### 216. A write to a shared document is verified on its whole skeleton, and a second writer stops the pass |
-| 4790–4821 | ### 217. A reply is in the conversation's language, and a folder the user names is the only destination |
-| 4822–4858 | ### 218. A copy is made only where it can outlive the original, and a correction is a move, not another run of the pass |
-| 4859–4890 | ### 219. A derivative replaces its source in the working folder, and the source's name is the reason it moves |
-| 4891–4920 | ### 220. A fix's blast radius is the surface the user named |
-| 4921–4946 | ### 261. A chart axis is fitted to its data, and secondary curves sit under the primary lines |
-| 4947–4966 | ### 221. An instruction to show something is an instruction about the reply, not the file |
-| 4967–5000 | ### 222. A finding about someone's work is quoted or it is not written, and an absence claim is only as good as the search behind it |
-| 5001–5021 | ### 223. A page that renders blank is reported in the pass that finds it |
-| 5022–5055 | ### 224. "As before" means the user's artifact, and an accepted table's shape is frozen |
-| 5056–5076 | ### 225. A repeated row is copied from its generator, never retyped |
-| 5077–5094 | ### 226. A modified tracked file is read, not guessed at |
-| 5095–5114 | ### 227. A mirrored folder has one working copy, and it is the one the user opens |
-| 5115–5122 | ## Shell: `~/.bash_aliases` (user-global) |
-| 5123–5142 | ### 228. A record's letters are plain; colour belongs to a rendered artifact |
-| 5143–5192 | ### 229. A chart with secondary curves is placed on the render, one dial at a time |
-| 5193–5216 | ### 230. A capability is not an intent; the activity's limits are asked, never inferred from the training record |
-| 5217–5240 | ### 231. An option carried by a search is proved at its own booking page: link, date, price, and the live step that takes the form |
-| 5241–5258 | ### 232. A reference he names is read before the artifact it replaces |
-| 5259–5281 | ### 233. An analysis request is not an execution mandate, and an excluded action is never an option |
-| 5282–5310 | ### 234. An explanation request ends in an explanation, and his backup folder keeps one naming scheme |
-| 5311–5337 | ### 235. A due date is the last day to file, not the first, and a blocked filing is answered with a route that works today |
-| 5338–5363 | ### 236. A failure analysis answers the charge as stated, in his words |
-| 5364–5381 | ### 237. A line for a conversation is written in speech, and asks what happened |
-| 5382–5404 | ### 238. What a record holds is read before it is described |
-| 5405–5432 | ### 239. A table's row order is the user's, and a projection renders it, never sorts it |
-| 5433–5449 | ### 240. A dated note named as the target of a consolidation is a source too |
-| 5450–5465 | ### 241. A ledger row is new hours or a relabelling, and the total says which |
-| 5466–5483 | ### 242. A counting rule covers the span it was written for, and that span's end is stated |
-| 5484–5493 | ### 243. Two kinds of work he names separately stay separate inside their total |
-| 5494–5522 | ### 244. A research reply opens with the Takeaway and states only checked findings |
-| 5523–5571 | ### 245. A "why didn't you" question gets its cause, and the instructions get an edit |
-| 5572–5593 | ### 246. A write or report waits until every source the workflow names is checked |
-| 5594–5613 | ### 247. A price or availability is checked against the user's conditions before it is recommended |
-| 5614–5628 | ### 248. A fix for a blocked process must not pass through the gate that blocked it |
-| 5629–5641 | ### 249. A disputed account is checked against the ground truth, not defended |
-| 5642–5662 | ### 250. Outgoing text never contains a private position |
-| 5663–5680 | ### 251. Concise trims filler, never data |
-| 5681–5693 | ### 252. A load is read from the zone or the measured rate, never from the session's name |
-| 5694–5717 | ### 253. A comparison is made on equal amounts, and the unit is not spoken aloud |
-| 5718–5731 | ### 254. A perceived change carries the reason it is believable, and what does not move it |
-| 5732–5744 | ### 255. A possibility that survives every objection enters the summary |
-| 5745–5758 | ### 256. A hypothetical is answered as a hypothetical |
-| 5759–5789 | ### 257. Instructions live in opencode files; a CLAUDE.md is an import stub |
-| 5790–5799 | ### 258. A credential file is the credential: a refresh is written back where it happens, and a dead token is a consent problem |
-| 5800–5812 | ### 259. Sessions are screened for lessons every two weeks, and a session is deleted only after its lessons are recorded and he agrees |
+| 3097–3112 | ### 122. A sweeping claim is tested against the data it summarizes, row by row |
+| 3113–3124 | ### 123. Anything the user reads is written in a language he reads; a Japanese-only artifact is unreadable |
+| 3125–3138 | ### 124. Before asking the user to supply something, search the record — he may already have given it |
+| 3139–3152 | ### 125. A placed object is verified as the whole slide, not by its own metrics |
+| 3153–3162 | ### 126. A change carries its landing into the next step, computed, not flagged |
+| 3163–3180 | ### 127. Shared attributes become a table, and a summary relates its parts |
+| 3181–3190 | ### 128. A clarification lands in the artifact that teaches it |
+| 3191–3200 | ### 129. A change that waits on the user's word is a live ask, never a log note |
+| 3201–3210 | ### 130. A named artifact is built to the user's specification, not to invented content |
+| 3211–3220 | ### 131. A page's title names it; a headline that restates the body is cut |
+| 3221–3232 | ### 132. An observation carries only to the conditions its mechanism depends on |
+| 3233–3240 | ### 133. A deck slide's page is white and full-page; art narrower than the page leaves transparent margins |
+| 3241–3250 | ### 134. A rebuild copies the deck's own reference geometry; the source material supplies content only |
+| 3251–3260 | ### 135. A standing requirement survives every new instruction |
+| 3261–3268 | ### 136. A specification applies to its class |
+| 3269–3276 | ### 137. Verification must be differential and able to fail |
+| 3277–3289 | ### 138. The user's own practice is read from his record, never filled in from the default |
+| 3290–3304 | ### 139. Iterative work ships a quick draft early |
+| 3305–3318 | ### 140. A specified edit lands before any investigation |
+| 3319–3334 | ### 141. A file that moves under a pass is re-read at its changed lines, never from the top of the world |
+| 3335–3348 | ### 142. The session works on the object the user named; an excluded target stays out |
+| 3349–3362 | ### 143. An element's presence in the file is not proof it is live — check the record that produced it before putting it to a vote |
+| 3363–3376 | ### 144. A terse instruction is read in the artifact's own domain, and an artifact's own fields are never the instruction |
+| 3377–3391 | ### 145. A claim keeps its owner, and a test meant to separate two things must exclude one of them |
+| 3392–3407 | ### 146. A missing integration is reconnected through the service's own API, before it is reported as a blocker |
+| 3408–3419 | ### 147. A correction about how something should look becomes a per-instance computation, never a constant |
+| 3420–3435 | ### 148. An instruction to consolidate is a move: the source artifact retires in the same turn |
+| 3436–3449 | ### 149. Width is spent where it removes height, and nowhere else |
+| 3450–3462 | ### 150. Deliverable content is created in its home folder from the first write |
+| 3463–3476 | ### 151. A learner handout is written in the course's own register, and only what is meant to be read |
+| 3477–3490 | ### 152. An artifact cut from a source is verified page by page against the source, and its own declared spec is the check's input |
+| 3491–3503 | ### 153. An artifact's owner is the carrier that lists it, not the session whose end announces it |
+| 3504–3513 | ### 154. The column of interest sits within the first three after the identifier |
+| 3514–3523 | ### 155. A copied page is not a reference: its construction is checked against the values file, and the leftovers it carries are removed |
+| 3524–3533 | ### 156. A probe box must bound the object, and a rebuild is verified on the element that changed |
+| 3534–3554 | ### 157. A label already in the line keeps its place; the value is appended after it |
+| 3555–3573 | ### 158. A multi-limb test is stated limb by limb; a negation of the whole rule is a false claim |
+| 3574–3593 | ### 159. A service procedure is presented only after its first branch is tested, and a contract change is read in the governing agreement |
+| 3594–3619 | ### 160. A framing the user names is researched before it is judged, and a criterion is run against the cases it must separate |
+| 3620–3634 | ### 161. A definition supplies the term's content; a format is not a definition, and a term is never defined by itself |
+| 3635–3654 | ### 162. A complaint about the agent's own change is resolved by that change's diff, not by a question |
+| 3655–3668 | ### 163. Nothing unreferenced is left behind; a removal sweeps the code only it reached |
+| 3669–3672 | ### 164. Uncommitted work found in the checkout is raised as a commit ask |
+| 3673–3688 | ### 165. A reading off a low-fidelity source is a reading, and it is confirmed before it judges a record |
+| 3689–3704 | ### 166. A shared GUI application is claimed before a run and released after it, and a run that dies inside `open` is a handoff failure |
+| 3705–3731 | ### 167. On a recurring symptom, the register, the log and the process are read before any hypothesis |
+| 3732–3743 | ### 168. Configuration paths come from the running process, never from an assumed filename |
+| 3744–3753 | ### 169. An error string identifies the process that raised it |
+| 3754–3761 | ### 170. Two errors are independent until something links them |
+| 3762–3771 | ### 171. A statement by the user about his own system is ground truth |
+| 3772–3783 | ### 172. Whether a release changed a mechanism is answered by three checks, in order |
+| 3784–3793 | ### 173. One command, then the user's editor |
+| 3794–3810 | ### 174. The second correction on a subject stores the learning in that turn |
+| 3811–3853 | ### 175. A comparison the user names is researched at its own products, and a blocked tool stops the answer instead of licensing a constructed one |
+| 3854–3865 | ### 176. A pending action is executed when the tool channel returns; only the user's editor is handed over |
+| 3866–3886 | ### 177. A standing constraint of the user's is loaded before options are compared, and an option that breaks it is not an option |
+| 3887–3917 | ### 178. A consumable's cost and benefit are computed at the user's serving size, never per litre, per package or per 100 ml |
+| 3918–3940 | ### 179. An artifact named as a kind carries that kind's affordances, not only its content |
+| 3941–3952 | ### 180. An artifact is delivered where its kind lives, not where the tool that made it lives |
+| 3953–3968 | ### 181. Every layer of a ported artifact is read or observed, and each layer's provenance is stated |
+| 3969–3978 | ### 182. A shared folder's change log is the cross-session channel |
+| 3979–3988 | ### 183. A delivery is stated where the reader looks, with the path, the time, and a check that it opens |
+| 3989–4013 | ### 184. A summary of a change names the movers, where they moved to, and what explains each one |
+| 4014–4033 | ### 185. A list on a page is composed to its own width, in one typeface at one size, with no explanatory tails |
+| 4034–4045 | ### 186. An image is drawn at its own aspect; a box of another shape crops its ink |
+| 4046–4055 | ### 187. A z-index is scoped to its stacking context, and a page's build layers are separate contexts |
+| 4056–4065 | ### 188. An element that animates on entry starts when the page appears; a click is not its trigger, and its duration parameter is honoured |
+| 4066–4082 | ### 189. A change to a documented system is recorded in the memory file in the same pass, never offered as a question |
+| 4083–4101 | ### 190. A check keys off the artifact in use, not an upstream source that has to be produced for it |
+| 4102–4111 | ### 191. An element that exists in the source is cut from the source, never redrawn |
+| 4112–4124 | ### 192. An image paints its own rectangle, background included |
+| 4125–4128 | ### 193. A fix to work from this session is amended into that commit, not stacked on top |
+| 4129–4140 | ### 194. "Replace A with B" removes A |
+| 4141–4185 | ### 195. Address the user as "you"; a record names Chaehan, never "he" |
+| 4186–4221 | ### 196. Code is written once, and a second project imports it |
+| 4222–4246 | ### 197. A stated plan is applied, and a variant of a live element is not a new element |
+| 4247–4279 | ### 198. A proposal opens with a header that says it is a plan, and closes with a suggestion to implement it |
+| 4280–4303 | ### 199. An option you present may not use a label the scheme does not have |
+| 4304–4327 | ### 200. A quantity that stands for a band is a range; compute its ends, never one representative |
+| 4328–4351 | ### 201. A chart or diagram you produced is shown in the reply, not only named |
+| 4352–4380 | ### 202. "Look at the reference, align to it" is a conformance pass that also deletes the superseded copies |
+| 4381–4409 | ### 203. Obsolete code is deleted by the change that obsoletes it |
+| 4410–4441 | ### 204. A pushed change is proved on its CI run, not on the machine that wrote it |
+| 4442–4467 | ### 205. A verification pass never writes the artifact the user presents from |
+| 4468–4501 | ### 260. A build modelled on a master takes the master's whole schema, not the fields the first draft needed |
+| 4502–4533 | ### 206. Prose never sits in a crowded last column; the evidence takes its own full-width line |
+| 4534–4549 | ### 207. An item published as open is checked against the user's own record first |
+| 4550–4592 | ### 208. A derived figure is recomputed for the use at hand, and the parts are checked against the total |
+| 4593–4619 | ### 209. An option search starts from the user's outcome and gates, never from the visible brand set |
+| 4620–4650 | ### 210. A requirements document names outcomes, never the technology that delivers them |
+| 4651–4668 | ### 211. A product is available when its page in the user's region sells it, never because a price renders |
+| 4669–4689 | ### 212. An effect size is read against the threshold its source publishes before any skepticism is attached to it |
+| 4690–4739 | ### 213. A description runs from the observed effect inward to the cause, then out to the consequence that matters |
+| 4740–4755 | ### 214. A cue is a word the user can hold, not a description of a sensation |
+| 4756–4767 | ### 215. The term a section is about goes in its heading, and the section opens with one line |
+| 4768–4791 | ### 216. A write to a shared document is verified on its whole skeleton, and a second writer stops the pass |
+| 4792–4823 | ### 217. A reply is in the conversation's language, and a folder the user names is the only destination |
+| 4824–4860 | ### 218. A copy is made only where it can outlive the original, and a correction is a move, not another run of the pass |
+| 4861–4892 | ### 219. A derivative replaces its source in the working folder, and the source's name is the reason it moves |
+| 4893–4922 | ### 220. A fix's blast radius is the surface the user named |
+| 4923–4948 | ### 261. A chart axis is fitted to its data, and secondary curves sit under the primary lines |
+| 4949–4968 | ### 221. An instruction to show something is an instruction about the reply, not the file |
+| 4969–5002 | ### 222. A finding about someone's work is quoted or it is not written, and an absence claim is only as good as the search behind it |
+| 5003–5023 | ### 223. A page that renders blank is reported in the pass that finds it |
+| 5024–5057 | ### 224. "As before" means the user's artifact, and an accepted table's shape is frozen |
+| 5058–5078 | ### 225. A repeated row is copied from its generator, never retyped |
+| 5079–5096 | ### 226. A modified tracked file is read, not guessed at |
+| 5097–5116 | ### 227. A mirrored folder has one working copy, and it is the one the user opens |
+| 5117–5124 | ## Shell: `~/.bash_aliases` (user-global) |
+| 5125–5144 | ### 228. A record's letters are plain; colour belongs to a rendered artifact |
+| 5145–5194 | ### 229. A chart with secondary curves is placed on the render, one dial at a time |
+| 5195–5218 | ### 230. A capability is not an intent; the activity's limits are asked, never inferred from the training record |
+| 5219–5242 | ### 231. An option carried by a search is proved at its own booking page: link, date, price, and the live step that takes the form |
+| 5243–5260 | ### 232. A reference he names is read before the artifact it replaces |
+| 5261–5283 | ### 233. An analysis request is not an execution mandate, and an excluded action is never an option |
+| 5284–5312 | ### 234. An explanation request ends in an explanation, and his backup folder keeps one naming scheme |
+| 5313–5339 | ### 235. A due date is the last day to file, not the first, and a blocked filing is answered with a route that works today |
+| 5340–5365 | ### 236. A failure analysis answers the charge as stated, in his words |
+| 5366–5383 | ### 237. A line for a conversation is written in speech, and asks what happened |
+| 5384–5406 | ### 238. What a record holds is read before it is described |
+| 5407–5434 | ### 239. A table's row order is the user's, and a projection renders it, never sorts it |
+| 5435–5451 | ### 240. A dated note named as the target of a consolidation is a source too |
+| 5452–5467 | ### 241. A ledger row is new hours or a relabelling, and the total says which |
+| 5468–5485 | ### 242. A counting rule covers the span it was written for, and that span's end is stated |
+| 5486–5495 | ### 243. Two kinds of work he names separately stay separate inside their total |
+| 5496–5524 | ### 244. A research reply opens with the Takeaway and states only checked findings |
+| 5525–5573 | ### 245. A "why didn't you" question gets its cause, and the instructions get an edit |
+| 5574–5595 | ### 246. A write or report waits until every source the workflow names is checked |
+| 5596–5615 | ### 247. A price or availability is checked against the user's conditions before it is recommended |
+| 5616–5630 | ### 248. A fix for a blocked process must not pass through the gate that blocked it |
+| 5631–5643 | ### 249. A disputed account is checked against the ground truth, not defended |
+| 5644–5664 | ### 250. Outgoing text never contains a private position |
+| 5665–5682 | ### 251. Concise trims filler, never data |
+| 5683–5695 | ### 252. A load is read from the zone or the measured rate, never from the session's name |
+| 5696–5719 | ### 253. A comparison is made on equal amounts, and the unit is not spoken aloud |
+| 5720–5733 | ### 254. A perceived change carries the reason it is believable, and what does not move it |
+| 5734–5746 | ### 255. A possibility that survives every objection enters the summary |
+| 5747–5760 | ### 256. A hypothetical is answered as a hypothetical |
+| 5761–5791 | ### 257. Instructions live in opencode files; a CLAUDE.md is an import stub |
+| 5792–5801 | ### 258. A credential file is the credential: a refresh is written back where it happens, and a dead token is a consent problem |
+| 5802–5814 | ### 259. Sessions are screened for lessons every two weeks, and a session is deleted only after its lessons are recorded and he agrees |
