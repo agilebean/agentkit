@@ -979,7 +979,7 @@ length. A send-back reaches Chaehan after the reply is read, so Chaehan reads
 the same answer twice and pays a model turn: on 2026-11-29 the gate sent 6 replies
 back for length. A test that day, two runs per question with the length line,
 gave 39 words where the prompt alone gave 101 on the Google Ads question, 115
-where it gave 517 on the gum question, and 66 where it gave 266 on the
+where it gave 517 on a three-part question, and 66 where it gave 266 on the
 follow-up ending "give concise answer", and every reply still answered each
 thing asked. Chaehan's words, on the send-back for an inferred one-thing
 message: "you overdid it with the gate. now every deepseek request in
@@ -5945,7 +5945,7 @@ Evidence: the entry "Evidence for rule 259" in socrates `agent/failures.md`.
 
 Two kinds of change go to the socrates agent in opencode on DeepSeek, never made by Claude Code itself. A code implementation: a script, a test, a fix, a feature, once the diagnosis says what is wrong. A trivial edit: one whose content Chaehan's words fully give and that needs no rule or diagnosis, such as a date or a window, a value, a name, a typo or a pointer in a record or a note. Claude keeps the diagnosis, the design of a rule or an instruction, the analysis, the brief and the check.
 
-The brief names the files, Chaehan's words verbatim with their date, and the skill that writes the record (a travel date goes through the itinerary-sync skill). For code it also names the defect with the input that shows it, the test that must fail before the fix and pass after it, and the suite to run, and it says to commit and push by filename. Claude hands it over from the main socrates checkout:
+The brief names the files, Chaehan's words verbatim with their date, and the skill that writes the record (a travel date goes through the itinerary-sync skill). For code it also names the defect with the input that shows it, the test that must fail before the fix and pass after it, and the suite to run, and it says to commit and push by filename. A test case in a brief for agentkit is an invented message of the same shape, never one of Chaehan's turns, because the commit goes public (rule 250): on 2026-11-30 a brief listed lines from his health sessions as test cases, and DeepSeek's commit published them. Claude hands it over from the main socrates checkout:
 
 ```
 cd ~/Software/Prototypes/socrates && opencode run --standalone --auto --agent socrates -m 'opencode-go/deepseek-v4.1-flash#high' --format json "<brief>" < /dev/null
