@@ -5988,3 +5988,11 @@ The run goes in the background. On "Go usage limit exceeded" the same brief runs
 Chaehan, 2026-11-29: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as his example; the test "edits your words fully give" is his choice of the same day. The first version kept code with Claude, and he widened it the same day: "fix that you should always use opencode deepseek for code implementations and simple changes like that" (failure 274).
 
 Neighbours: rules 3 and 257.
+
+### 263. As chaehan.so@virtualfriend.chat the browser is Safari; as chaehan.so@gmail.com it is Brave
+
+The login chooses the browser. Work done as the virtualfriend.chat account - the company's Google Ads, Drive, site, anything behind that sign-in - runs in Safari, and its token is `~/.google/oauth_token_virtualfriend.json`, passed as `GOOGLE_OAUTH_TOKEN`, never the default gmail token. Work done as chaehan.so@gmail.com keeps Brave, which is where the GluggleJug invoice pages are checked and where the Ads billing mail is read (invoice-admin's AGENTS.md, "Brave for Google Ads").
+
+Safari exposes no debugging port to attach the way Brave does, so a virtualfriend page that must be checked is opened for Chaehan, and his own eyes or the API path with that account's token is what the check uses. The token grants the `adwords` scope but the Ads API also needs a developer token, which this work does not hold, so the Google Ads interface is reached only through that Safari session.
+
+Failure mode: 2026-11-30, a virtualfriend.chat consent was sent to the default browser three times and landed in Brave, the browser of the other account.
