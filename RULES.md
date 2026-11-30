@@ -1472,6 +1472,15 @@ for research, knowledge related to my life should always read my life
 context in the memory files. this should be restricted so it doesn't read
 all memory of course, only as soon as it is clear."
 
+From any repository, `memory/` means socrates's
+(`~/Software/Prototypes/socrates/memory/`, with `decisions/` beside it), since
+no other repository holds Chaehan's history. The search runs on the subject the
+question is about, never only on the error it shows. On 2026-11-30 an agent in
+the invoice repository searched an expired login for "OAuth token" and
+"invalid_grant", advised applying for API access twice, and found the earlier
+refusal, filed under the service's name, only after Chaehan asked "do you
+remember?". Chaehan: "deepseek didn't find knowledge it is supposed to know".
+
 Failure: on 2026-09-09 a Mapo swim-partner query was answered from web sources
 alone while `memory/swim.md` existed with the user's training context. The
 user: "there should be a swim memory file don't you see it?"
