@@ -1002,6 +1002,18 @@ before and after (253 words, 46 before), the whole text (958, 53 before) and
 the procedure in plain words (220, 53 before), and the Google Ads question
 stayed at 73 words.
 
+The kind is a guess from the message's words, and the model reads the whole
+message. So the keyword list decides only the case with no limit, and every
+other line ends by handing the call back to the model: when the message asks
+to see something, in any words, the reply shows all of it, and the line's
+count covers only the words around it. On 2026-11-30 seven ordinary phrasings
+missed the list ("let me review the sections", "paste the changed sections",
+"give me the full wording" among them). Asked to review some sections of a
+file, the line without the hand-back got 18 and 203 words and no text; the
+line with it got 451 and 571 words with 14 and 17 quoted passages. Chaehan,
+2026-11-30: "why does deepseek not get my clear instruction to show the text?
+i think the rules are too strict and narrowminded".
+
 Concise keeps the context Chaehan needs to follow the answer, and each length
 line asks for it: the larger task the answer belongs to (what the step is
 for, what it decides), each term Chaehan has not used said by what it does,
