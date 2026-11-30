@@ -8,8 +8,9 @@ files. The instructions themselves live in those files.
 
 ## Claude Code specifics
 
-- `RULES.md` is not imported. Read `rules.index.md`, then the line range the
-  task needs, exactly as AGENTS.md says for opencode.
+- `RULES.md` is not imported. Read one rule at a time, exactly as AGENTS.md
+  says for opencode: never the whole file, and each rule with the awk command
+  AGENTS.md gives.
 - Every change to agent behaviour goes into an opencode file, never into a
   CLAUDE.md (RULES.md rule 257): a rule for every agent into `RULES.md`, a core
   step into `AGENTS.md`, one project's workflow into its
