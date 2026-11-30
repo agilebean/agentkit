@@ -69,13 +69,39 @@ def test_a_host_without_the_dependency_skips_by_the_same_marker() -> None:
 
 def test_the_suite_collects_without_the_private_checkout(tmp_path) -> None:
     """A test file reads its private data at import, and a collection error is red before any marker can skip it."""
-    env = os.environ | {"NOTE_BUILD_SOCRATES": str(tmp_path / "socrates"),
-                        "HUMAN_QUALITY_DATA": str(tmp_path / "data"),
-                        "HANJI_BIN": str(tmp_path / "hanji")}
+    # The child is a collection run, not a test: it inherits this Mac's installed
+    # distributions (pytest reads their entry points), so it is started without
+    # hostguard's child variables and is not covered by the guard.
+    env = {key: value for key, value in os.environ.items()
+           if key not in {"PYTHONPATH", "AGENTKIT_HOSTGUARD_ROOTS", "AGENTKIT_HOSTGUARD_LOG"}}
+    env |= {"NOTE_BUILD_SOCRATES": str(tmp_path / "socrates"),
+            "HUMAN_QUALITY_DATA": str(tmp_path / "data"),
+            "HANJI_BIN": str(tmp_path / "hanji")}
     run = subprocess.run([sys.executable, "-m", "pytest", "-q", "--collect-only", "--strict-markers",
                           "-p", "no:cacheprovider", "-m", "not macos and not private"],
                          cwd=ROOT, env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stdout[-2000:] + run.stderr[-2000:]
+
+
+def _runner_installs_names() -> list[str]:
+    """Every package a test says the workflow installs."""
+    names = []
+    for path in sorted(TESTS.rglob("test_*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            called = ast.unparse(node.func)
+            if called.endswith("mark.runner_installs") or called == "runner_installs":
+                arg = node.args[0]
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    names.append(arg.value)
+    return names
+
+
+def test_every_runner_installs_name_is_in_the_workflow() -> None:
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    missing = [name for name in _runner_installs_names() if name not in workflow]
+    assert missing == [], f"the workflow installs no step naming {missing}"
 
 
 def test_no_workflow_condition_reads_a_secret() -> None:
@@ -88,5 +114,5 @@ def test_no_workflow_condition_reads_a_secret() -> None:
 
 
 def test_the_suite_runs_in_one_timezone() -> None:
-    """conftest pins UTC, the runner's zone, so a timestamp test cannot pass on the KST Mac and fail there."""
-    assert time.strftime("%z") == "+0000", "tests/conftest.py must pin TZ=UTC before the suite runs"
+    """agentkit.testing.hostguard pins UTC, the runner's zone, so a timestamp test cannot pass on the KST Mac and fail there."""
+    assert time.strftime("%z") == "+0000", "agentkit.testing.hostguard must pin TZ=UTC before the suite runs"
