@@ -75,6 +75,9 @@ import reply_gate as gate  # noqa: E402  (the sibling script holds the shared re
 # ~/.cache/abtest/v2/reply_length.py, which was run on DeepSeek with Chaehan's
 # real turns: "where" got every place with before and after, "show the whole
 # text" got the text, and "i still don't get" got the procedure in plain words.
+# SHOW is a guess from keywords and fires only on a few phrasings, so it decides
+# only the no-limit case; every other line hands the call back through SEE, and
+# a phrasing the list misses still gets the text.
 SHOW = re.compile(r"(?:(?:^|[.!?,;:]\s*|\b(?:please|pls|and|then|now|just|can you|could you)\s+)show\b|"
                   r"\blist (?:each|every|all|them)\b|\b(?:in|as) a table\b|\ba table of\b|\bbefore and after\b|"
                   r"\b(?:whole|full|entire) text\b|\bverbatim\b|\bmore exact\b|"
@@ -101,6 +104,9 @@ READER = ("Write for a smart reader outside this field: say first where the answ
           "one deduction settles the point, give that step in place of a list of evidence. Stop at what changes "
           "his decision, and when the question he would ask next takes a sentence or two, answer it here. "
           "Spell out every abbreviation, leave out what his own field already knows, and use no bold labels.")
+
+SEE = ("If his message asks to see something, in any words (a text, a section, a file, the exact wording, "
+       "a list, a table or the places), show all of it in full; this length covers only the words around it.")
 
 QUESTION_START = re.compile(
     r"^(?:is|are|was|were|does|do|did|can|could|should|would|will|"
@@ -166,23 +172,23 @@ def plan(prompt: str, before: str | None = None) -> tuple[str, int, str, int] | 
     if EXPLAIN.search(text):
         return (head + "it asks for an explanation it does not have yet. " + READER + " Lay it out as a short "
                 "numbered chain from the cause to what he sees; ~250 words as a guide, never at the cost of a "
-                "step he needs. No studies, sources or research path.]", n, "explain", 250)
+                "step he needs. No studies, sources or research path. " + SEE + "]", n, "explain", 250)
     if SHORT.search(text):
         words = _clamp(30 * n, 40, 150)
         return (head + f"it asks for a short answer: one or two sentences per thing asked, ~{words} words. A term he "
                 "has not used still gets what it does in a clause, and the one deduction that settles a point "
-                "beats a list of facts.]", n, "short", words)
+                "beats a list of facts. " + SEE + "]", n, "short", words)
     if FORM.search(text):
         return (head + "it asks for a form (a summary, options, a plan, a comparison or a draft). Open with the "
                 "answer in one sentence. " + READER + " ~300 words as a guide; a table or list only for a real "
-                "comparison or sequence.]", n, "form", 300)
+                "comparison or sequence. " + SEE + "]", n, "form", 300)
     if TASK.search(text) and "?" not in text:
         return (head + "it gives a task or a record. Report in one or two sentences what is now true and where "
-                "it changed (file, section, commit), and what waits on him.]", n, "task", 60)
+                "it changed (file, section, commit), and what waits on him. " + SEE + "]", n, "task", 60)
     words = min(300, 100 + 60 * (n - 1))
     return (head + f"it asks {n} {plural}. Answer each first, with its decisive number. "
             + READER + " A short numbered chain when the answer has steps; "
-            f"~{words} words as a guide, never at the cost of a step he needs. No research path, no headings.]",
+            f"~{words} words as a guide, never at the cost of a step he needs. No research path, no headings. " + SEE + "]",
             n, "answer", words)
 
 

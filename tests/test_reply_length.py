@@ -116,6 +116,34 @@ def test_a_record_gets_the_task_report() -> None:
     assert (kind, words) == ("task", 60)
 
 
+def test_each_ordinary_way_of_asking_to_see_gets_the_show_sentence() -> None:
+    messages = [
+        "let me review the sections of docs/packing_list.md that could give away too much",
+        "paste the changed sections of the packing list here",
+        "i want to read the whole packing list before you commit",
+        "give me the full wording of the paragraph about the rain shell",
+        "what exactly did you write in the packing list file?",
+        "can i see it?",
+        "print the new packing rule",
+    ]
+    for message in messages:
+        line = reply_length.length(message)
+        assert line and line.endswith(reply_length.SEE + "]"), message
+        assert line.startswith("[reply_length,")
+
+
+def test_the_show_line_has_no_show_sentence() -> None:
+    line = reply_length.length("show the whole text to review, any other sections which could give away too much.")
+    assert line and "No word limit" in line
+    assert reply_length.SEE not in line
+
+
+def test_length_words_still_reads_a_line_that_ends_with_the_show_sentence() -> None:
+    line = reply_length.length("is the locker available on tuesday")
+    assert line and reply_length.SEE in line
+    assert reply_length.length_words(line) == 100
+
+
 def test_a_continuation_is_read_with_the_message_before_it() -> None:
     ads = _question("q_ads.txt")
     assert reply_length.length("go on", before=ads) == reply_length.length(ads)
