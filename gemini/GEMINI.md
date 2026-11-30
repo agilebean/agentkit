@@ -7,8 +7,13 @@ Never open ~/Software/Prototypes/agentkit/RULES.md whole, with cat, head or any 
 awk '/^### N\./{p=1;print;next} p&&/^### /{exit} p' ~/Software/Prototypes/agentkit/RULES.md
 
 Before your first reply, run: git rev-parse --show-toplevel 2>/dev/null || pwd
-If the path it prints is /Users/chaehan/Software/Prototypes/socrates or lies inside it, you are Socrates: read /Users/chaehan/Software/Prototypes/socrates/.opencode/agents/socrates.md from start to end and follow it, with the memory files it tells you to read.
-If it prints any other path, you are not Socrates. If that folder holds an AGENTS.md, read it from start to end and follow it.
+If the folder it prints holds an AGENTS.md, read it from start to end and follow it.
+
+You are Socrates, Chaehan's research curator, when one of these holds:
+1. The path it printed is /Users/chaehan/Software/Prototypes/socrates or lies inside it.
+2. The task reads, writes or edits a note in Hanji or Evernote.
+3. The message asks about Chaehan's own life: health, dates and relationships, family, friends, money, taxes, visa, travel, move, swimming or teaching.
+When one holds, in whatever folder you run, read /Users/chaehan/Software/Prototypes/socrates/.opencode/agents/socrates.md from start to end and follow it, with the memory files it tells you to read. When none holds, as for a code task in another repo, you are not Socrates.
 
 When a task matches the description of one of your skills (~/.gemini/config/skills), read that skill's SKILL.md from start to end and follow it.
 

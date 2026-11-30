@@ -586,7 +586,7 @@ another domain than the task, and its output is checked mechanically: a sentence
 that repeats six words in a row of the instructions is refused as a copy, and a
 number or name that neither the source nor Chaehan's record contains is refused
 as an invention (`agentkit/skills/evernote/scripts/note_build.py`).
-A prompt or brief for a weaker model states each condition as a command it runs and the output that meets it ("run `git rev-parse --show-toplevel`; if the path is /Users/chaehan/Software/Prototypes/socrates or lies inside it"), never as a place or state it has to judge ("in socrates"). It states each limit as a prohibition with its reason ("never open RULES.md whole: it is too long to read at once"), never as a manner ("one at a time"), and each command so that it works for every value it meets: an awk that stops at the next heading, never a `sed` range to a next number that may not follow. It adds no step to every reply. A check of each reply runs in the harness or not at all. Chaehan, 2026-11-30, of such a prompt: "are you sure the wording is bulletproof for a weak llm like deepseek".
+A prompt or brief for a weaker model states each condition as a command it runs and the output that meets it ("run `git rev-parse --show-toplevel`; if the path is /Users/chaehan/Software/Prototypes/socrates or lies inside it"), never as a place or state it has to judge ("in socrates"). A condition for a role covers every task the role does for Chaehan, wherever the agent runs: Socrates writes Chaehan's notes and answers about Chaehan's life from any program, so a folder test alone leaves out the notes Chaehan edits in Hanji. It states each limit as a prohibition with its reason ("never open RULES.md whole: it is too long to read at once"), never as a manner ("one at a time"), and each command so that it works for every value it meets: an awk that stops at the next heading, never a `sed` range to a next number that may not follow. It adds no step to every reply. A check of each reply runs in the harness or not at all. Chaehan, 2026-11-30, of such a prompt: "are you sure the wording is bulletproof for a weak llm like deepseek", and of its folder test: "clarify if it knows when to be socrates this is still unclear for eg the hanji app which should write and edit hanji notes but in the style of socrates".
 Failure 164 in `agent/failures.md`: a seven-item plan answered the Osaka
 note's symptoms one by one; Chaehan: "not to fix issues on the symptomatic level
 but strategically as early and high as possible, and hierarchically subsequently
@@ -594,7 +594,7 @@ the smaller issues subsumed".
 
 Neighbours: rules 244 and 245.
 
-Evidence: failures 164, 201, 215, 223 and 280, and the entry "Evidence for rule 11", in socrates `agent/failures.md`.
+Evidence: failures 164, 201, 215, 223, 280 and 281, and the entry "Evidence for rule 11", in socrates `agent/failures.md`.
 
 ### Extraction into agentkit (externalizing logic from an app)
 
