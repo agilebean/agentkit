@@ -1024,13 +1024,16 @@ building on the likely value. A claim of the user's that seems to conflict with
 the evidence ("by far the cheapest", beside a price that reads high for one
 session) is read first in the sense that makes it hold (the price covers several
 sessions), answered under each reading, and asked about before any sentence
-calls the user wrong. An explanation that makes the user wrong (that the
+calls the user wrong. When the claim reports what the user sees in an object ("it is the contract,
+not a termination"), that object is opened and read before any sentence defends
+the text the agent wrote: on 2026-11-30 the file labelled step 1 was the
+contract, and the reply defended the letter's wording (failure 282). An explanation that makes the user wrong (that the
 user assumed a stronger dollar) is a guess about the user, and a guess about the
 user needs a record line like any other fact.
 
 Neighbours: rule 244.
 
-Evidence: failures 118, 141, 262 and 270, and the entry "Evidence for rule 21", in socrates `agent/failures.md`.
+Evidence: failures 118, 141, 262, 270 and 282, and the entry "Evidence for rule 21", in socrates `agent/failures.md`.
 
 ### 22. User-stated patterns are facts, not bias observations
 
@@ -1494,7 +1497,7 @@ Text that goes out to another person is its sender speaking to that reader, neve
 
 1. Write prose to one reader, ~150 to 200 words, in this order. What happened and what it costs, in two sentences. The provision that binds the office, and the fact that meets it. The history of attempts, in two sentences. One ask. A reservation of rights, never a threat. A letter that runs longer has facts that are not yet known.
 2. State the amount at stake once, in figures.
-3. Leave out what makes a letter read as generated: headings, numbered asks, bulleted reasons, three-item runs, semicolon chains, a colon-field block ("Taxpayer: ... Return: ...": the identifiers go in the first sentence and the signature block), the office's internal vocabulary ("Reason 5", "the criteria"), talk about the message itself or another message ("this message completes my earlier request"), volunteered document lists or offers, and first-person commentary on effort, frustration or hope.
+3. Leave out what makes a letter read as generated: headings, numbered asks, bulleted reasons, three-item runs, semicolon chains, a colon-field block ("Taxpayer: ... Return: ...": the identifiers go in the first sentence and the signature block), the office's internal vocabulary ("Reason 5", "the criteria"), talk about the message itself or another message ("this message completes my earlier request"), volunteered document lists or offers (an enclosure line such as 첨부 names only what goes in the envelope, failure 282), and first-person commentary on effort, frustration or hope.
 4. The page stands alone, because the office files it and matches it to an account. In this order: the Re line (what the matter is and which account it concerns, called 제목 in Korean), the sender's block (name, taxpayer or registration number, the references), the recipient's address block, the salutation, the request in its own line as one complete sentence with Please (in Korean, -해 주십시오 or -바랍니다), the facts, and the signature with the date. The page has no title of its own; Chaehan's words go in the file name.
 5. One field per line, never a row of pipes. Gaps sit between blocks, and the body has two or three, at the changes of subject. The whole text is in the recipient's language, labels included.
 6. Ask for the action on Chaehan's own matter ("process my income tax return", naming the form only as the one it was filed on), never on the paper ("process Form X"), and use the word the office uses for that action.
@@ -1504,7 +1507,7 @@ Text that goes out to another person is its sender speaking to that reader, neve
 
 Neighbours: rules 2, 87 and 250.
 
-Evidence: failure 11, and the entries "Evidence for rule N" of rules 37, 57 and 85, in socrates `agent/failures.md`.
+Evidence: failures 11 and 282, and the entries "Evidence for rule N" of rules 37, 57 and 85, in socrates `agent/failures.md`.
 
 ### 38. Memory writes start with a search of existing files
 
