@@ -1,18 +1,18 @@
 """The reply length (scripts/reply_length.py): the length line that goes in
 before the reply.
 
-The contract: one line per user message, three kinds (short, normal, form),
-the ask count clamped to 1-6, a continuation read with the message before it,
-no line for a slash command or the gate's own prompt, and the length never
-breaks a session. The gate records the same line against the reply; that side
-is tested in test_reply_gate.py.
+The contract: one line per user message, six kinds (show, explain, short, form,
+task, answer) chosen by what the message asks for, a plain answer's count
+clamped to 1-6, a continuation read with the message before it, no line for a
+slash command or the gate's own prompt, and the length never breaks a session.
+The gate records the same line against the reply; that side is tested in
+test_reply_gate.py.
 """
 from __future__ import annotations
 
 import importlib.util
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -30,40 +30,77 @@ def _question(name: str) -> str:
     return (ABTEST / name).read_text()
 
 
-def _asks(line: str) -> int:
-    return int(re.search(r"it asks (\d+) things?", line).group(1))
+def _kind_and_words(text: str, before: str | None = None) -> tuple[str, int]:
+    p = reply_length.plan(text, before)
+    assert p, text
+    return p[2], p[3]
 
 
-def _words(line: str) -> int:
-    return int(re.search(r"at most (\d+) words", line).group(1))
+def test_the_where_turn_shows_every_place() -> None:
+    kind, words = _kind_and_words("wait where in the memory did you replace the words?")
+    assert (kind, words) == ("show", 0)
+    assert "No word limit" in reply_length.length("wait where in the memory did you replace the words?")
 
 
-def test_the_google_ads_question_asks_one_thing_and_gets_fifty_words() -> None:
+def test_a_table_before_and_after_is_shown() -> None:
+    kind, _ = _kind_and_words("i need this more exact, in a table before and after. and what remains unchanged")
+    assert kind == "show"
+
+
+def test_show_the_whole_text_is_shown() -> None:
+    kind, _ = _kind_and_words("the heading is too revealing so remove that word. "
+                              "show the whole text to review, any other sections which could give away too much.")
+    assert kind == "show"
+
+
+def test_show_the_whole_text_after_a_complaint_is_shown() -> None:
+    kind, _ = _kind_and_words("why do you ignore my instruction: show the whole text to review???")
+    assert kind == "show"
+
+
+def test_not_getting_the_treatment_gets_the_explanation() -> None:
+    kind, words = _kind_and_words("forget the price, it's unimportant. i still don't get what they "
+                                  "can do in the repair nor if it is necessary although the roof does not leak.")
+    assert (kind, words) == ("explain", 250)
+
+
+def test_didnt_show_any_is_a_question_not_a_request_to_show() -> None:
+    kind, _ = _kind_and_words(_question("q_gum1.txt"))
+    assert kind == "answer"
+
+
+def test_the_gum_follow_up_that_ends_give_concise_answer_is_short() -> None:
+    kind, words = _kind_and_words(_question("q_gum2.txt"))
+    assert kind == "short"
+    assert 40 <= words <= 120
+
+
+def test_the_google_ads_question_is_a_plain_answer_of_seventy_words() -> None:
+    kind, words = _kind_and_words(_question("q_ads.txt"))
+    assert (kind, words) == ("answer", 70)
     line = reply_length.length(_question("q_ads.txt"))
-    assert line.startswith("[reply_length,")
-    assert _asks(line) == 1 and _words(line) == 50
-    assert "Answer each in at most two sentences" in line
-    assert "No headings, no lists, no closing offer." in line
+    assert "at most 70 words" in line
 
 
-def test_the_gum_question_asks_three_things_and_gets_a_hundred_twenty() -> None:
-    line = reply_length.length(_question("q_gum1.txt"))
-    assert _asks(line) == 3 and _words(line) == 120
-    assert "Answer each in at most two sentences" in line
+def test_a_mention_of_a_stupid_short_answer_is_not_a_request_for_one() -> None:
+    kind, _ = _kind_and_words("i said it before, now again: the reprompt for a short answer is stupid. you must "
+                              "find a better mechanism to make deepseek or claude respond more concisely.")
+    assert kind == "answer"
 
 
-def test_the_concise_follow_up_is_short_with_four_or_five_asks() -> None:
-    line = reply_length.length(_question("q_gum2.txt"))
-    assert _asks(line) in (4, 5)
-    assert "asks for a short answer" in line
-    assert "Answer each in one sentence" in line
+def test_a_request_to_explain_gets_the_explanation() -> None:
+    kind, words = _kind_and_words("explain how the rules are read by deepseek now")
+    assert (kind, words) == ("explain", 250)
 
 
-def test_a_request_to_explain_gets_the_form_length() -> None:
-    line = reply_length.length("explain how the rules are read by deepseek now")
-    assert _words(line) == 300
-    assert "Open with the answer in one sentence" in line
-    assert "No closing offer.]" in line and "No headings" not in line
+def test_a_summary_gets_the_form_length() -> None:
+    kind, words = _kind_and_words("summarize what you did")
+    assert (kind, words) == ("form", 300)
+
+
+def test_a_record_gets_the_task_report() -> None:
+    kind, words = _kind_and_words("record that the session was 28 min")
+    assert (kind, words) == ("task", 60)
 
 
 def test_a_continuation_is_read_with_the_message_before_it() -> None:
@@ -79,9 +116,15 @@ def test_a_slash_command_and_the_gates_own_prompt_get_no_line() -> None:
 
 def test_planing_and_listen_do_not_ask_for_a_form() -> None:
     for text in ("root planing", "listen"):
-        line = reply_length.length(text)
-        assert line and "Answer each in at most two sentences" in line
-        assert "Open with the answer" not in line
+        p = reply_length.plan(text)
+        assert p and p[2] == "answer" and p[3] == 70
+        assert "it asks for a form" not in p[0]
+
+
+def test_length_words_is_none_without_a_limit() -> None:
+    assert reply_length.length_words(reply_length.length("wait where in the memory did you replace the words?")) is None
+    assert reply_length.length_words("[reply_length, set by the harness from this message: At most 250 words.]") == 250
+    assert reply_length.length_words(None) is None
 
 
 def _run(args: list[str], stdin: str, log: Path) -> subprocess.CompletedProcess:
@@ -95,7 +138,7 @@ def test_the_text_cli_prints_the_bare_line_and_logs_the_call(tmp_path) -> None:
     out = _run(["--text"], _question("q_ads.txt"), log)
     assert out.returncode == 0 and out.stdout.startswith("[reply_length,")
     record = json.loads(log.read_text().splitlines()[-1])
-    assert record["source"] == "length" and record["asks"] == 1 and record["kind"] == "normal"
+    assert record["source"] == "length" and record["asks"] == 1 and record["kind"] == "answer"
 
 
 def test_the_claude_hook_prints_additional_context(tmp_path) -> None:

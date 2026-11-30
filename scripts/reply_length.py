@@ -5,8 +5,8 @@ The reply gate used to check length after the reply was written and send it
 back, so Chaehan read the same answer twice and paid a turn (Chaehan,
 2026-11-29: "the reprompt for a short answer is stupid. you must find a better
 mechanism"). The length goes in before the reply instead: the harness reads
-the turn's message, counts what it asks, and appends one line that names the
-length. A test on 2026-11-29 shortened DeepSeek's replies from 101 to 39 words
+what the turn's message asks for and appends one line that names the length. A
+test on 2026-11-29 shortened DeepSeek's replies from 101 to 39 words
 on the Google Ads question, from 517 to 115 on the gum question and from 266 to
 66 on the follow-up that ended "give concise answer", and every reply still
 answered each thing asked.
@@ -17,20 +17,31 @@ plugin `plugins/reply-gate` calls it with `--text` and appends the line to the
 last user message. The length is a function of the message alone: one line per
 message, cached by the plugin so a tool loop spawns Python once.
 
-Three kinds. A message that asks for a short answer (CONCISE, from
-`reply_gate.py`) gets "Answer each in one sentence", 25 words per ask clamped
-to 40-120. A message that asks for a long form (FORM: explain, analyse,
-compare, options, a list, a plan, a draft, a summary, a table, step by step,
-in detail, thorough) gets "Open with the answer in one sentence; the rest is
-the few facts that make it credible", 300 words. Research words (research,
-find, search, investigate, check) do not lift the length, because Chaehan
-still wants the answer short. Everything else is normal: "Answer each in at
-most two sentences", 40 words per ask clamped to 50-160.
+Six kinds, checked in this order, the first match deciding. A message that asks
+to see content (show, a table, the places, the whole text) gets no word limit,
+because "wait where in the memory did you replace the words?" was answered with
+two file counts and "show the whole text to review" twice came back in 36 and
+39 words without the text, and Chaehan said "now it just gives a short answer
+for any request without any concern for my need to know more" (Chaehan,
+2026-11-30). A message that says he still does not get it, or asks how or why
+something works, gets an explanation of at most 250 words, because "i still
+don't get what they can do in the treatment" needed the procedure itself. A
+message that asks for a short answer gets one sentence per thing asked, 25
+words per ask clamped to 40-120; the SHORT regex replaces the gate's CONCISE
+here, and `reply_gate.py` keeps CONCISE for its own record. A message that asks
+for a long form (a comparison, options, a list, a plan, a draft, a summary, a
+table, step by step, in detail, thorough) gets 300 words. A message whose first
+word of a line is a task verb and that holds no "?" gets the report length, 60
+words: what is now true, where it changed, and what waits on him. Everything
+else is a plain answer, min(250, 70 + 50 * (asks - 1)) words, more only when a
+step he needs would otherwise be missing.
 
 The ask count is each "?" plus each clause that opens a sentence or follows
 "and", "but", "or", "also" with a question word or auxiliary, plus each "tell
 me", "find out" or "check". A clause already counted by "?" is not counted
-again, and the count is clamped to 1-6.
+again, and the count is clamped to 1-6. It sets the plain answer's length and
+the short answer's; it never lifts a message that asks to see content, and it
+is not a measure of how much a reply must show.
 
 A slash command and the gate's own prompt get no line. A message of
 CONTINUATION_WORDS or fewer ("go on", "yes do it") is read with the message
@@ -53,6 +64,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import reply_gate as gate  # noqa: E402  (the sibling script holds the shared regexes)
+
+# SHOW, EXPLAIN, SHORT and TASK are copied exactly from the abtest prototype,
+# ~/.cache/abtest/v2/reply_length.py, which was run on DeepSeek with Chaehan's
+# real turns: "where" got every place with before and after, "show the whole
+# text" got the text, and "i still don't get" got the procedure in plain words.
+SHOW = re.compile(r"(?:(?:^|[.!?,;:]\s*|\b(?:please|pls|and|then|now|just|can you|could you)\s+)show\b|"
+                  r"\blist (?:each|every|all|them)\b|\b(?:in|as) a table\b|\ba table of\b|\bbefore and after\b|"
+                  r"\b(?:whole|full|entire) text\b|\bverbatim\b|\bmore exact\b|"
+                  r"\bwhere (?:in|did you|have you|exactly)\b|\bwhich (?:files?|lines?|sections?|places?)\b)", re.I | re.M)
+EXPLAIN = re.compile(r"\b(?:(?:i )?(?:still )?(?:don'?t|do not|didn'?t) (?:get|understand)|not clear|unclear to me|"
+                     r"what (?:do|does|can|will|would) (?:they|it|he|she|the \w+) do|explain|how (?:does|do|did|can|could|would) |"
+                     r"why (?:is|are|does|do|did|would|should|can)|what (?:is|are) (?:the )?(?:difference|mechanism|reason))\b", re.I)
+SHORT = re.compile(r"\b(?:(?:give|write|send)(?: me)? (?:a |it )?(?:concise|short|brief|shorter)(?: answer| reply| version)?|"
+                   r"(?:be|keep it|make it) (?:short|brief|concise)|(?:answer|reply|respond|explain|summari[sz]e) (?:concisely|briefly|in short)|"
+                   r"tl;?dr|(?:in|as) (?:one|two|1|2|1-2|one or two) sentences?|"
+                   r"(?:this|that|it|your answer) (?:is|was|'s) too (?:long|verbose)|less verbose)\b", re.I)
+TASK = re.compile(r"^(?:record|remember|note|fix|change|replace|remove|delete|add|commit|push|update|write|move|rename|"
+                  r"set|put|merge|undo|revert|correct(?:ion)?)\b", re.I | re.M)
 
 # FORM is a word that asks for a long form, never a word that only looks like
 # one: "listen" holds "list" and "planing" holds "plan", and neither asks for
@@ -99,43 +128,49 @@ def _clamp(value: int, low: int, high: int) -> int:
 
 def plan(prompt: str, before: str | None = None) -> tuple[str, int, str, int] | None:
     """(the line, the asks, the kind, the words) for one user message, or None.
-    A continuation is read with the message before it."""
+    A continuation is read with the message before it. The kind follows what
+    the message asks for; the first match among show, explain, short, form,
+    task decides, and a plain answer is the fallback."""
     if not prompt or not prompt.strip():
         return None
     text = gate.turn_prompt([prompt, before] if before else [prompt])
     if not text:
         return None
     text = LENGTH_LINE.sub("", text).strip()
-    if not text:
-        return None
     stripped = text.lstrip()
+    if not stripped:
+        return None
     if stripped.startswith("/") or "<command-name>" in text:
         return None
     if stripped.startswith("The reply gate"):
         return None
     n = asks_in(text)
     plural = "thing" if n == 1 else "things"
-    concise = bool(gate.CONCISE.search(text))
-    if concise:
-        kind, rule = "short", "Answer each in one sentence"
+    head = "[reply_length, set by the harness from this message: "
+    if SHOW.search(text):
+        return (head + "it asks to see content (the text, a list, a table or the places). Show all of it, "
+                "in the form asked, after one line that says what it is. No word limit. "
+                "Leave out commentary on what you did.]", n, "show", 0)
+    if EXPLAIN.search(text):
+        return (head + "it asks for an explanation it does not have yet. Explain in plain words, as a chain "
+                "from the cause to what he sees, each step once, then what it means for him; at most 250 words. "
+                "No studies, sources or research path he did not ask for.]", n, "explain", 250)
+    if SHORT.search(text):
         words = _clamp(25 * n, 40, 120)
-    elif FORM.search(text):
-        kind, rule = "form", ("Open with the answer in one sentence; "
-                             "the rest is the few facts that make it credible")
-        words = 300
-    else:
-        kind, rule = "normal", "Answer each in at most two sentences"
-        words = _clamp(40 * n, 50, 160)
-    asked = f"it asks {n} {plural}"
-    if concise:
-        asked += ", and asks for a short answer"
-    line = (f"[reply_length, set by the harness from this message: {asked}. "
-            f"{rule}, in the order asked, at most {words} words in all: the answer "
-            "with its decisive number first, then the consequence the reader could "
-            "not deduce. Leave out every fact the message does not ask about. "
-            + ("No closing offer.]" if kind == "form"
-               else "No headings, no lists, no closing offer.]"))
-    return line, n, kind, words
+        return (head + f"it asks for a short answer. One sentence per thing asked, at most {words} words in all: "
+                "the answer with its decisive number.]", n, "short", words)
+    if FORM.search(text):
+        return (head + "it asks for a form (a summary, options, a plan, a comparison or a draft). Open with the "
+                "answer in one sentence, then the few facts that make it credible; at most 300 words; a table or "
+                "list only for a real comparison or sequence.]", n, "form", 300)
+    if TASK.search(text) and "?" not in text:
+        return (head + "it gives a task or a record. Report in one or two sentences what is now true and where "
+                "it changed (file, section, commit), and what waits on him.]", n, "task", 60)
+    words = min(250, 70 + 50 * (n - 1))
+    return (head + f"it asks {n} {plural}. Open with the answer to each, with its decisive "
+            "number. Then add only what he needs to act on it: the reason in a sentence or two and the consequence "
+            f"he could not deduce; at most {words} words, and more only when a step he needs would otherwise be missing. "
+            "No research path, no side facts, no headings.]", n, "answer", words)
 
 
 def length(prompt: str, before: str | None = None) -> str | None:
@@ -145,8 +180,11 @@ def length(prompt: str, before: str | None = None) -> str | None:
 
 
 def length_words(line: str | None) -> int | None:
-    """The word count a length line names, or None."""
-    m = re.search(r"at most (\d+) words", line or "")
+    """The word count a length line names, or None: no line, or a line that
+    sets no limit ("No word limit"), so an unlimited reply is never over."""
+    if not line or "No word limit" in line:
+        return None
+    m = re.search(r"at most (\d+) words", line, re.I)
     return int(m.group(1)) if m else None
 
 
