@@ -4543,9 +4543,24 @@ reported as done until the run itself is read and its conclusion quoted.
 - Read a CI crash as environmental before reading it as logic: "No module named
   X" is a file the commit does not carry (`git ls-files` it), "cannot open
   resource" is a path only this machine has.
-- Its corollary for the code: nothing that a test or a build exercises may
-  depend on an absolute path of one machine. A font, a binary, a data folder is
-  chosen from a candidate list that ends in a portable fallback.
+- Its corollary for the code holds from the first line written, and the push
+  only proves it. The code is written on Chaehan's Mac and proved on an Ubuntu
+  runner that sees the commit's files and none of the Mac's. Everything else
+  the Mac supplies belongs to the host: a path outside the repository (`/System`, `/Library`,
+  `/Applications`, the home folder, Homebrew, the Drive mount), a macOS
+  program, the KST zone, an untracked or private file. A test that reaches the
+  host passes on the Mac and fails on the runner, so a green run on the Mac
+  proves nothing about this class. A font, a binary or a data file that a test
+  reaches is committed to the repository or installed by the workflow. A test
+  that needs the Mac is marked `macos` or `private`, which the workflow
+  deselects; a `skipif` would turn it off on the runner without a word.
+- A CI failure caused by the host is fixed for its class. The repair names the
+  host dependency, then looks for every other one the suites reach, in every
+  repository with CI, and is done only when the suite on the Mac fails for any
+  host dependency, so the next one stops before the commit. A repair of the one
+  font, zone or file that failed leaves the next one to the runner: the
+  Helvetica font on 2026-10-20, the Hanji app and the timezone on 2026-11-21,
+  and the AppleGothic font on 2026-11-30 were each repaired as one instance.
 - If the run cannot be read (no `gh`, no token), say that, with the reason, in
   place of the claim.
 
@@ -4553,7 +4568,10 @@ Instruction basis: 2026-10-20, the finance deck. Chaehan: "you still didn't
 fix the CI error, why did you ignore that?" and then "why do you lie?
 https://github.com/agilebean/socrates/actions/runs/39418107193 i want you to
 check the CI runs now automatically without me helping you. remember in all
-agents".
+agents". 2026-11-30, the letter PDF: "it doesn't get that the cases it has
+prevented are too narrow. the last error for a mac font is ridiculous, bec it
+didn't still understand the difference between the CI running on ubuntu and my
+local dev on mac."
 
 Neighbours: rules 13 and 94.
 
