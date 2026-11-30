@@ -188,6 +188,64 @@ def test_missing_is_absent():
     result.assert_outcomes(passed=1)
 
 
+def test_a_file_the_run_creates_in_a_host_directory_is_no_hit(pytester, monkeypatch) -> None:
+    host = pytester.mkdir("host")
+    made = host / "made-by-the-run.txt"
+    _ini(pytester, host)
+    pytester.makepyfile(
+        test_created=f"""
+from pathlib import Path
+
+def test_creates_then_reads():
+    path = Path({str(made)!r})
+    path.write_text("made", encoding="utf-8")
+    assert path.read_text() == "made"
+"""
+    )
+    result = _run(pytester, monkeypatch)
+    result.assert_outcomes(passed=1)
+
+
+def test_a_library_cache_filled_by_the_run_is_no_hit(pytester, monkeypatch) -> None:
+    home = pytester.mkdir("home")
+    (home / ".cache").mkdir()
+    model = home / ".cache" / "huggingface" / "models--invented" / "model.bin"
+    _ini(pytester, pytester.mkdir("host"))
+    pytester.makepyfile(
+        test_cache=f"""
+from pathlib import Path
+
+def test_fills_the_cache():
+    path = Path({str(model)!r})
+    path.parent.mkdir(parents=True)
+    path.write_text("weights", encoding="utf-8")
+    assert path.read_text() == "weights"
+"""
+    )
+    result = _run(pytester, monkeypatch, env={"HOME": str(home)})
+    result.assert_outcomes(passed=1)
+
+
+def test_an_old_file_in_a_host_directory_is_still_a_hit(pytester, monkeypatch) -> None:
+    host = pytester.mkdir("host")
+    old = host / "already-there.ttf"
+    old.write_text("invented font bytes", encoding="utf-8")
+    past = old.stat().st_mtime - 3600
+    os.utime(old, (past, past))
+    _ini(pytester, host)
+    pytester.makepyfile(
+        test_old=f"""
+from pathlib import Path
+
+def test_reads_old():
+    assert Path({str(old)!r}).read_text() == "invented font bytes"
+"""
+    )
+    result = _run(pytester, monkeypatch)
+    result.assert_outcomes(failed=1)
+    assert str(old) in result.stdout.str()
+
+
 def test_the_plugin_pins_the_suite_to_utc(pytester, monkeypatch) -> None:
     host = pytester.mkdir("host")
     _ini(pytester, host)

@@ -140,11 +140,13 @@ def _roots(config: pytest.Config) -> list[str]:
     add(Path(agentkit.__file__).resolve().parents[2])
     for fixed in ("/dev", "/proc", "/etc", "/private/etc", "/usr/share/zoneinfo"):
         add(fixed)
+    # A cache a library fills by itself on first use exists on both machines as
+    # soon as the run needs it, so it is not host whether or not it is here yet.
     home = Path.home()
-    for cache in (home / ".cache" / "matplotlib", home / ".matplotlib",
+    for cache in (home / ".cache" / "huggingface", home / ".cache" / "torch",
+                  home / ".cache" / "matplotlib", home / ".matplotlib",
                   home / ".config" / "matplotlib"):
-        if cache.exists():
-            add(cache)
+        add(cache)
     return roots
 
 
