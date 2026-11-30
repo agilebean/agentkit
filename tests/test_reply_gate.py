@@ -178,37 +178,37 @@ def test_a_hand_run_on_a_draft_is_not_logged(monkeypatch, tmp_path) -> None:
     assert not (tmp_path / "log.jsonl").exists()
 
 
-# Length is recorded against the budget line and never sends a reply back
-# (2026-11-29): the budget goes in before the reply, so the gate only logs
+# Length is recorded against the length line and never sends a reply back
+# (2026-11-29): the length goes in before the reply, so the gate only logs
 # whether the reply kept it.
 LONG = " ".join(["Keep Maximize Conversions for the last two days of the campaign."] * 14)
 ONE_THING = "is it risky to switch bids with 2 days left"
 
 
-def test_a_long_reply_is_recorded_against_its_budget_and_not_sent_back(monkeypatch, capsys, tmp_path) -> None:
+def test_a_long_reply_is_recorded_against_its_length_and_not_sent_back(monkeypatch, capsys, tmp_path) -> None:
     assert len(ONE_THING.split()) == 10
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ONE_THING), _said("a1", LONG)])
     assert (code, out) == (0, "")
-    assert records[-1]["budget_words"] == 50 and records[-1]["over_budget"] is True
+    assert records[-1]["length_words"] == 50 and records[-1]["over_length"] is True
     assert records[-1]["blocked"] is False
 
 
-def test_the_budget_names_the_form_and_the_normal_kind(monkeypatch, capsys, tmp_path) -> None:
+def test_the_length_names_the_form_and_the_normal_kind(monkeypatch, capsys, tmp_path) -> None:
     for i, (ask, words) in enumerate([("explain why the learning period resets", 300),
                                       ("list all rooms near the pool", 300),
                                       (" ".join(["word"] * (gate.PROMPT_MAX_WORDS + 1)), 50)]):
         code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user(f"u{i}", ask), _said(f"a{i}", LONG)])
-        assert (code, out) == (0, "") and records[-1]["budget_words"] == words
-        assert records[-1]["over_budget"] is (len(LONG.split()) > words)
+        assert (code, out) == (0, "") and records[-1]["length_words"] == words
+        assert records[-1]["over_length"] is (len(LONG.split()) > words)
 
 
-def test_a_short_reply_and_the_second_pass_stay_within_budget(monkeypatch, capsys, tmp_path) -> None:
+def test_a_short_reply_and_the_second_pass_stay_within_length(monkeypatch, capsys, tmp_path) -> None:
     ask = "give me a short answer, is it safe"
     code, _out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", GOOD)])
-    assert code == 0 and records[-1]["over_budget"] is False
+    assert code == 0 and records[-1]["over_length"] is False
     marked = [_user("u1", ask), _said("a1", LONG), _user("u2", "The reply gate ...", {gate.MARK: {"for": "a1"}}), _said("a2", LONG)]
     code, _out, records = _run_opencode(monkeypatch, capsys, tmp_path, marked)
-    assert code == 0 and records[-1]["second_pass"] is True and records[-1]["over_budget"] is True
+    assert code == 0 and records[-1]["second_pass"] is True and records[-1]["over_length"] is True
 
 
 def test_the_claude_code_prompt_is_the_last_typed_message(monkeypatch, capsys, tmp_path) -> None:
@@ -216,7 +216,7 @@ def test_the_claude_code_prompt_is_the_last_typed_message(monkeypatch, capsys, t
     assert gate.prompt_from_transcript(str(t)) == "keep it short: is it safe?"
     assert _run_stop(monkeypatch, capsys, tmp_path, {"transcript_path": str(t)}) == ""
     logged = json.loads((tmp_path / "log.jsonl").read_text().splitlines()[-1])
-    assert logged["budget_words"] == 40 and logged["over_budget"] is True and logged["blocked"] is False
+    assert logged["length_words"] == 40 and logged["over_length"] is True and logged["blocked"] is False
 
 
 def test_a_bare_go_on_inherits_the_request_it_continues(monkeypatch, capsys, tmp_path) -> None:
@@ -226,11 +226,11 @@ def test_a_bare_go_on_inherits_the_request_it_continues(monkeypatch, capsys, tmp
     assert _run_opencode(monkeypatch, capsys, tmp_path, asked)[:2] == (0, "")
     offered = [_user("v1", "keep it short: is it safe?"), _said("b1", GOOD), _user("v2", "go on"), _said("b2", LONG)]
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, offered)
-    assert (code, out) == (0, "") and records[-1]["budget_words"] == 40
-    assert records[-1]["over_budget"] is True
+    assert (code, out) == (0, "") and records[-1]["length_words"] == 40
+    assert records[-1]["over_length"] is True
 
 
-# A message that asks for a short answer sets the budget (failure 270).
+# A message that asks for a short answer sets the length (failure 270).
 GUM = ("as i already had the first fitting they seem to suggest 2 more sessions. your prices are off, i paid "
        "100 for the fitting. the question is how they found out that i need 2 and if they can do "
        "something i cannot do at home. i can rinse with salt water, is that the same as the "
@@ -238,23 +238,23 @@ GUM = ("as i already had the first fitting they seem to suggest 2 more sessions.
        "and is that the cause for 2.\ngive concise answer")
 
 
-def test_a_concise_request_sets_the_budget_whatever_the_word_count(monkeypatch, capsys, tmp_path) -> None:
+def test_a_concise_request_sets_the_length_whatever_the_word_count(monkeypatch, capsys, tmp_path) -> None:
     reply = " ".join(["The scaling costs 100000 won each visit."] * 38)
     assert len(reply.split()) == 266 and len(GUM.split()) > gate.PROMPT_MAX_WORDS
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", GUM), _said("a1", reply)])
     assert (code, out) == (0, "")
-    assert records[-1]["budget_words"] == 100 and records[-1]["over_budget"] is True
+    assert records[-1]["length_words"] == 100 and records[-1]["over_length"] is True
     assert records[-1]["blocked"] is False
 
 
-def test_a_request_for_a_short_answer_is_recorded_over_budget(monkeypatch, capsys, tmp_path) -> None:
+def test_a_request_for_a_short_answer_is_recorded_over_length(monkeypatch, capsys, tmp_path) -> None:
     reply = " ".join(["Check the referral before Monday."] * 40)
     assert len(reply.split()) == 200
     asks = ["give concise answer", "no this is too verbose. just 1-2 sentences!"]
     for i, ask in enumerate(asks):
         code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user(f"u{i}", ask), _said(f"a{i}", reply)])
         assert (code, out) == (0, "")
-        assert records[-1]["budget_words"] == 40 and records[-1]["over_budget"] is True
+        assert records[-1]["length_words"] == 40 and records[-1]["over_length"] is True
         assert records[-1]["blocked"] is False
 
 
@@ -264,46 +264,46 @@ def test_planing_is_not_a_request_for_a_plan(monkeypatch, capsys, tmp_path) -> N
     assert len(ask.split()) == 20 and len(reply.split()) == 200
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
     assert (code, out) == (0, "")
-    assert records[-1]["budget_words"] == 80 and records[-1]["over_budget"] is True
+    assert records[-1]["length_words"] == 80 and records[-1]["over_length"] is True
 
 
-def test_a_research_request_with_short_in_it_gets_the_normal_budget(monkeypatch, capsys, tmp_path) -> None:
+def test_a_research_request_with_short_in_it_gets_the_normal_length(monkeypatch, capsys, tmp_path) -> None:
     # "find short weekly rooms near a 25m pool in Gangnam" asks for rooms, not a
     # short reply: the "short" describes the rooms.
     ask = "find short weekly rooms near a 25m pool in Gangnam"
     reply = " ".join(["The room is 600000 won a week with a 25m pool nearby."] * 25)
     assert len(reply.split()) == 300 and len(ask.split()) < gate.PROMPT_MAX_WORDS
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
-    assert (code, out) == (0, "") and records[-1]["budget_words"] == 50
-    assert records[-1]["over_budget"] is True
+    assert (code, out) == (0, "") and records[-1]["length_words"] == 50
+    assert records[-1]["over_length"] is True
 
 
-def test_too_long_about_a_flight_gets_the_form_budget(monkeypatch, capsys, tmp_path) -> None:
-    # "compare" asks for a long form, so the budget is 300 words.
+def test_too_long_about_a_flight_gets_the_form_length(monkeypatch, capsys, tmp_path) -> None:
+    # "compare" asks for a long form, so the length is 300 words.
     ask = "compare the flights, is the flight too long for a day trip"
     reply = " ".join(["The room is 600000 won a week with a 25m pool nearby."] * 25)
     assert len(reply.split()) == 300
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
-    assert (code, out) == (0, "") and records[-1]["budget_words"] == 300
-    assert records[-1]["over_budget"] is False
+    assert (code, out) == (0, "") and records[-1]["length_words"] == 300
+    assert records[-1]["over_length"] is False
 
 
-def test_a_short_answer_sets_the_budget(monkeypatch, capsys, tmp_path) -> None:
+def test_a_short_answer_sets_the_length(monkeypatch, capsys, tmp_path) -> None:
     ask = "give me a short answer, is it safe"
     reply = " ".join(["Check the referral before Monday."] * 40)
     assert len(reply.split()) == 200
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
     assert (code, out) == (0, "")
-    assert records[-1]["budget_words"] == 40 and records[-1]["over_budget"] is True
+    assert records[-1]["length_words"] == 40 and records[-1]["over_length"] is True
     assert records[-1]["blocked"] is False
 
 
-def test_this_is_too_long_as_a_continuation_sets_the_budget(monkeypatch, capsys, tmp_path) -> None:
+def test_this_is_too_long_as_a_continuation_sets_the_length(monkeypatch, capsys, tmp_path) -> None:
     asked = [_user("u1", "compare the two bid strategies over the last week and tell me which one won"),
              _said("a1", GOOD), _user("u2", "this is too long"), _said("a2", LONG)]
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, asked)
-    assert (code, out) == (0, "") and records[-1]["budget_words"] == 40
-    assert records[-1]["over_budget"] is True and records[-1]["blocked"] is False
+    assert (code, out) == (0, "") and records[-1]["length_words"] == 40
+    assert records[-1]["over_length"] is True and records[-1]["blocked"] is False
 
 
 def test_a_harness_line_is_not_the_typed_prompt(monkeypatch, capsys, tmp_path) -> None:

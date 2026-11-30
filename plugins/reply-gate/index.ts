@@ -1,14 +1,14 @@
 // reply-gate: opencode's trigger for agentkit's reply gate (scripts/reply_gate.py,
-// core 4) and for its reply budget (scripts/reply_budget.py). The gate itself
+// core 4) and for its reply length (scripts/reply_length.py). The gate itself
 // is that one Python file for both harnesses: which reply is read, which
 // replies are left alone, the check, the one rewrite, the claim that gates a
 // reply once, and the log. Claude Code calls it from a Stop hook in
 // ~/.claude/settings.json; opencode loads no Claude Code hooks, so this
 // plugin calls it here, and does only what needs opencode's API.
 //
-// The budget goes in before the reply. The plugin registers a `context` hook,
+// The length goes in before the reply. The plugin registers a `context` hook,
 // which opencode runs before every model call in the agent loop. It finds the
-// last user message, asks `reply_budget.py --text` for the line that message
+// last user message, asks `reply_length.py --text` for the line that message
 // earns, and appends it as a text part at the end of that message. The line is
 // cached per message text, so a tool loop of many steps spawns Python once,
 // and the same line is appended on every step so the prompt prefix stays
@@ -22,7 +22,7 @@
 // logged. Every turn end is handed over without a wait, so one session's gate
 // run never holds up another session's event.
 //
-// The plugin fails open. What the gate or the budget cannot log itself (the
+// The plugin fails open. What the gate or the length cannot log itself (the
 // script missing, a timeout, a failed read or send) is logged here to the gate's
 // log, ~/.cache/agentkit/reply-gate/log.jsonl, and nothing is appended or sent.
 //
@@ -40,16 +40,16 @@ import { fileURLToPath } from "node:url"
 /** The event that ends a turn that succeeded. */
 export const DONE = "session.execution.succeeded"
 const TIMEOUT_MS = 20_000
-const BUDGET_TIMEOUT_MS = 3_000
-const BUDGET_START = "[Reply budget,"
+const LENGTH_TIMEOUT_MS = 3_000
+const LENGTH_START = "[reply_length,"
 const GATE_START = "The reply gate"
 
 // $HOME first: the runtime caches homedir(), and the gate (Python) reads $HOME too.
 const home = () => process.env.HOME || homedir()
 const gateScript = () =>
   process.env.REPLY_GATE_SCRIPT || fileURLToPath(new URL("../../scripts/reply_gate.py", import.meta.url))
-const budgetScript = () =>
-  process.env.REPLY_BUDGET_SCRIPT || fileURLToPath(new URL("../../scripts/reply_budget.py", import.meta.url))
+const lengthScript = () =>
+  process.env.REPLY_LENGTH_SCRIPT || fileURLToPath(new URL("../../scripts/reply_length.py", import.meta.url))
 const logPath = () => process.env.REPLY_GATE_LOG || join(home(), ".cache/agentkit/reply-gate/log.jsonl")
 const python = () => process.env.REPLY_GATE_PYTHON || "python3"
 
@@ -93,21 +93,21 @@ function logError(record: Record<string, unknown>): void {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** One run of `reply_budget.py --text`: the bare budget line, or "". */
-function runBudget(text: string, before: string | null): Promise<string> {
+/** One run of `reply_length.py --text`: the bare length line, or "". */
+function runLength(text: string, before: string | null): Promise<string> {
   return new Promise((resolve, reject) => {
-    const args = [budgetScript(), "--text"]
+    const args = [lengthScript(), "--text"]
     if (before) args.push("--before", before)
     const child = spawn(python(), args, {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, REPLY_BUDGET_HARNESS: "opencode" },
+      env: { ...process.env, REPLY_LENGTH_HARNESS: "opencode" },
     })
     let out = ""
     let err = ""
     const timer = setTimeout(() => {
       child.kill("SIGKILL")
-      reject(new Error(`budget timed out after ${BUDGET_TIMEOUT_MS} ms`))
-    }, BUDGET_TIMEOUT_MS)
+      reject(new Error(`length timed out after ${LENGTH_TIMEOUT_MS} ms`))
+    }, LENGTH_TIMEOUT_MS)
     child.stdout.on("data", (d) => (out += d))
     child.stderr.on("data", (d) => (err += d))
     child.on("error", (error) => {
@@ -116,7 +116,7 @@ function runBudget(text: string, before: string | null): Promise<string> {
     })
     child.on("close", (code) => {
       clearTimeout(timer)
-      if (code) reject(new Error(`budget exit ${code}: ${(err || out).trim().slice(0, 200)}`))
+      if (code) reject(new Error(`length exit ${code}: ${(err || out).trim().slice(0, 200)}`))
       else resolve(out.trim())
     })
     child.stdin.on("error", () => undefined)
@@ -130,30 +130,30 @@ type TextPart = { type: string; text?: string }
 type Message = { role: string; content: ReadonlyArray<TextPart> }
 type SessionContext = { messages: ReadonlyArray<Message> }
 
-/** The message's own text: its text parts, minus any budget line already appended. */
+/** The message's own text: its text parts, minus any length line already appended. */
 function textOf(message: Message): string {
   const parts = Array.isArray(message.content) ? (message.content as TextPart[]) : []
   return parts
-    .filter((p) => p.type === "text" && typeof p.text === "string" && !p.text.startsWith(BUDGET_START))
+    .filter((p) => p.type === "text" && typeof p.text === "string" && !p.text.startsWith(LENGTH_START))
     .map((p) => p.text as string)
     .join("\n")
     .trim()
 }
 
 /**
- * The before-the-reply handler: append the budget line to the last user
+ * The before-the-reply handler: append the length line to the last user
  * message. The line is cached per message text (and the message before a
  * continuation), so a tool loop of many steps spawns Python once and appends
  * the same line on every step.
  */
-export function budgetOnContext() {
+export function lengthOnContext() {
   const cache = new Map<string, Promise<string>>()
   const lineFor = (text: string, before: string | null): Promise<string> => {
     const key = `${before ?? ""}\u0000${text}`
     let line = cache.get(key)
     if (!line) {
-      line = runBudget(text, before).catch((error) => {
-        logError({ error: `budget: ${message(error)}`.slice(0, 300) })
+      line = runLength(text, before).catch((error) => {
+        logError({ error: `length: ${message(error)}`.slice(0, 300) })
         return ""
       })
       cache.set(key, line)
@@ -181,7 +181,7 @@ export function budgetOnContext() {
       if (parts.at(-1)?.text === line) return
       parts.push({ type: "text", text: line })
     } catch (error) {
-      logError({ error: `budget: ${message(error)}`.slice(0, 300) })
+      logError({ error: `length: ${message(error)}`.slice(0, 300) })
     }
   }
 }
@@ -227,7 +227,7 @@ export default Plugin.define({
   async setup(ctx) {
     const stop = new AbortController()
     const onTurnEnd = gateOnTurnEnd(ctx as unknown as Ctx)
-    const onContext = budgetOnContext()
+    const onContext = lengthOnContext()
     try {
       await ctx.session.hook("context", onContext)
     } catch (error) {
