@@ -48,6 +48,7 @@ code's design in the skill: the project README is the source and drifts first.
 | `update-swim-css` | a 200 m + 400 m swim test into CSS, its effort zones and `config/benchmark.yaml` | swim `config/benchmark.yaml`, `swim/AGENTS.md` |
 | `vendor-bump` | rolls every consumer repo's pinned agentkit ref to a new tag | `scripts/` |
 | `seoul-room` | weekly 33m2 rooms screened against the pool, floor, interior and rate criteria | socrates `skills/seoul-room` |
+| `seoul-housing-sessions` | finds the opencode sessions about Seoul housing and marks which are deletable because memory already holds their figures | socrates `projects/session_sweep` |
 
 The usage order, what to reach for first, is in the socrates repo's `docs/skills.md`.
 
