@@ -189,14 +189,14 @@ def test_a_long_reply_is_recorded_against_its_length_and_not_sent_back(monkeypat
     assert len(ONE_THING.split()) == 10
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ONE_THING), _said("a1", LONG)])
     assert (code, out) == (0, "")
-    assert records[-1]["length_words"] == 70 and records[-1]["over_length"] is True
+    assert records[-1]["length_words"] == 100 and records[-1]["over_length"] is True
     assert records[-1]["blocked"] is False
 
 
 def test_the_length_names_the_kind_of_each_message(monkeypatch, capsys, tmp_path) -> None:
     for i, (ask, words) in enumerate([("explain why the learning period resets", 250),
                                       ("list all rooms near the pool", None),
-                                      (" ".join(["word"] * (gate.PROMPT_MAX_WORDS + 1)), 70)]):
+                                      (" ".join(["word"] * (gate.PROMPT_MAX_WORDS + 1)), 100)]):
         code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user(f"u{i}", ask), _said(f"a{i}", LONG)])
         assert (code, out) == (0, "") and records[-1]["length_words"] == words
         assert records[-1]["over_length"] is (words is not None and len(LONG.split()) > words)
@@ -243,7 +243,7 @@ def test_a_concise_request_sets_the_length_whatever_the_word_count(monkeypatch, 
     assert len(reply.split()) == 266 and len(GUM.split()) > gate.PROMPT_MAX_WORDS
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", GUM), _said("a1", reply)])
     assert (code, out) == (0, "")
-    assert records[-1]["length_words"] == 100 and records[-1]["over_length"] is True
+    assert records[-1]["length_words"] == 120 and records[-1]["over_length"] is True
     assert records[-1]["blocked"] is False
 
 
@@ -264,7 +264,7 @@ def test_planing_is_not_a_request_for_a_plan(monkeypatch, capsys, tmp_path) -> N
     assert len(ask.split()) == 20 and len(reply.split()) == 200
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
     assert (code, out) == (0, "")
-    assert records[-1]["length_words"] == 120 and records[-1]["over_length"] is True
+    assert records[-1]["length_words"] == 160 and records[-1]["over_length"] is True
 
 
 def test_a_research_request_with_short_in_it_gets_the_normal_length(monkeypatch, capsys, tmp_path) -> None:
@@ -274,7 +274,7 @@ def test_a_research_request_with_short_in_it_gets_the_normal_length(monkeypatch,
     reply = " ".join(["The room is 600000 won a week with a 25m pool nearby."] * 25)
     assert len(reply.split()) == 300 and len(ask.split()) < gate.PROMPT_MAX_WORDS
     code, out, records = _run_opencode(monkeypatch, capsys, tmp_path, [_user("u1", ask), _said("a1", reply)])
-    assert (code, out) == (0, "") and records[-1]["length_words"] == 70
+    assert (code, out) == (0, "") and records[-1]["length_words"] == 100
     assert records[-1]["over_length"] is True
 
 

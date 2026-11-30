@@ -151,7 +151,7 @@ describe("reply length", () => {
     await lengthOnContext()({ messages: [message, answer("Checking.")] })
     expect(message.content).toHaveLength(2)
     expect(lastText(message)).toContain("[reply_length,")
-    expect(lastText(message)).toContain("at most 70 words")
+    expect(lastText(message)).toContain("~100 words as a guide")
   })
 
   test("the gate's own prompt gets no line", async () => {
