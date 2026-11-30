@@ -264,7 +264,7 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 
 **Run the checker before anything ships.**
 
-1. Write the finished text to a temp file and run `scripts/wording_lint.py` (agentkit) on it. This holds for every chat reply, every note and every working file (run sheets, session cards, flow notes). A re-render reads its text again.
+1. Write the finished text to a temp file and run `scripts/wording_lint.py` (agentkit) on it. This holds for every note, every message someone else receives and every working file (run sheets, session cards, flow notes). A re-render reads its text again. A chat reply is never drafted into a file for the check, since the extra step delays every reply: the reply gate checks it where the harness runs one (Claude Code's Stop hook, opencode's reply-gate plugin), and a program without one relies on the standards alone. Chaehan, 2026-11-30: "the write to file instruction is very inefficient. although it gives a better output it takes a delay. the goal was to make instructions so this additional step is not needed".
 2. A skill whose output Chaehan reads as finished prose keeps its own marker list beside the shared one and runs the checker with `--strict`, which fails every warn. A project may wrap the checker (KUBS: `pipeline.py lint --session N` in the socrates repo).
 3. Text quoted word for word from a source sits between `<!-- verbatim -->` and `<!-- end verbatim -->`. The checker skips it, and the render drops the two marker lines.
 
@@ -272,7 +272,7 @@ Chaehan, 2026-11-08: "don't say save if you didn't save it as a file as the term
 
 Neighbours: rules 17, 19, 21 and 37.
 
-Evidence: failures 11, 24, 70, 90, 104, 105, 164, 165, 194, 208 and 238, and the entries "Evidence for rule N" of rules 2 and 48, in socrates `agent/failures.md`.
+Evidence: failures 11, 24, 70, 90, 104, 105, 164, 165, 194, 208, 238 and 280, and the entries "Evidence for rule N" of rules 2 and 48, in socrates `agent/failures.md`.
 
 ### 3. Commits: when to commit and push, what a commit holds, and how a fix joins it
 
@@ -586,6 +586,7 @@ another domain than the task, and its output is checked mechanically: a sentence
 that repeats six words in a row of the instructions is refused as a copy, and a
 number or name that neither the source nor Chaehan's record contains is refused
 as an invention (`agentkit/skills/evernote/scripts/note_build.py`).
+A prompt or brief for a weaker model states each condition as a command it runs and the output that meets it ("run `git rev-parse --show-toplevel`; if the path is /Users/chaehan/Software/Prototypes/socrates or lies inside it"), never as a place or state it has to judge ("in socrates"). It states each limit as a prohibition with its reason ("never open RULES.md whole: it is too long to read at once"), never as a manner ("one at a time"), and each command so that it works for every value it meets: an awk that stops at the next heading, never a `sed` range to a next number that may not follow. It adds no step to every reply. A check of each reply runs in the harness or not at all. Chaehan, 2026-11-30, of such a prompt: "are you sure the wording is bulletproof for a weak llm like deepseek".
 Failure 164 in `agent/failures.md`: a seven-item plan answered the Osaka
 note's symptoms one by one; Chaehan: "not to fix issues on the symptomatic level
 but strategically as early and high as possible, and hierarchically subsequently
@@ -593,7 +594,7 @@ the smaller issues subsumed".
 
 Neighbours: rules 244 and 245.
 
-Evidence: failures 164, 201, 215 and 223, and the entry "Evidence for rule 11", in socrates `agent/failures.md`.
+Evidence: failures 164, 201, 215, 223 and 280, and the entry "Evidence for rule 11", in socrates `agent/failures.md`.
 
 ### Extraction into agentkit (externalizing logic from an app)
 
