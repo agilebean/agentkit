@@ -23,7 +23,7 @@ assert _spec and _spec.loader
 budget = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(budget)
 
-ABTEST = Path(os.path.expanduser("~/.cache/abtest"))
+ABTEST = Path(__file__).resolve().parent / "fixtures" / "abtest"
 
 
 def _question(name: str) -> str:
