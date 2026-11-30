@@ -162,7 +162,6 @@ def _real_note() -> Path | None:
     return None
 
 
-REAL_NOTE = _real_note()
 REAL_CONTRACT = AFFINITY / "2026-06-30 선우 VVIP 약정서 (서명완료).pdf"
 REAL_LETTER = AFFINITY / "2026-11-30 내용증명.pdf"
 
@@ -172,10 +171,21 @@ REAL_LETTER = AFFINITY / "2026-11-30 내용증명.pdf"
 FILINGS_SKIP = "the 2026-11-30 filings are not on this machine"
 
 
+@pytest.fixture
+def filings_note():
+    """The private note, read only by the private test that needs it.
+
+    Reading it at import made the module reach the socrates checkout during
+    collection, where no marker can exempt it.
+    """
+    note = _real_note()
+    if not (note and note.exists() and REAL_CONTRACT.exists() and REAL_LETTER.exists()):
+        pytest.skip(FILINGS_SKIP)
+    return note
+
+
 @pytest.mark.private
-@pytest.mark.skipif(not (REAL_NOTE and REAL_NOTE.exists() and REAL_CONTRACT.exists() and REAL_LETTER.exists()),
-                    reason=FILINGS_SKIP)
-def test_the_2026_11_30_note_labels_its_texts() -> None:
-    note = str(REAL_NOTE)
+def test_the_2026_11_30_note_labels_its_texts(filings_note) -> None:
+    note = str(filings_note)
     assert ac.main(["--note", note, "--label", CONTRACT_LABEL, "--file", str(REAL_CONTRACT)]) == 1
     assert ac.main(["--note", note, "--label", GOOD_LABEL, "--file", str(REAL_LETTER)]) == 0
