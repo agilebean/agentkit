@@ -72,14 +72,14 @@ def test_didnt_show_any_is_a_question_not_a_request_to_show() -> None:
 def test_the_gum_follow_up_that_ends_give_concise_answer_is_short() -> None:
     kind, words = _kind_and_words(_question("q_gum2.txt"))
     assert kind == "short"
-    assert 40 <= words <= 120
+    assert 40 <= words <= 150
 
 
-def test_the_google_ads_question_is_a_plain_answer_of_seventy_words() -> None:
+def test_the_google_ads_question_is_a_plain_answer_of_one_hundred_words() -> None:
     kind, words = _kind_and_words(_question("q_ads.txt"))
-    assert (kind, words) == ("answer", 70)
+    assert (kind, words) == ("answer", 100)
     line = reply_length.length(_question("q_ads.txt"))
-    assert "at most 70 words" in line
+    assert "~100 words as a guide" in line
 
 
 def test_a_mention_of_a_stupid_short_answer_is_not_a_request_for_one() -> None:
@@ -96,6 +96,19 @@ def test_a_request_to_explain_gets_the_explanation() -> None:
 def test_a_summary_gets_the_form_length() -> None:
     kind, words = _kind_and_words("summarize what you did")
     assert (kind, words) == ("form", 300)
+
+
+def test_each_kind_line_asks_for_the_context_a_reader_needs() -> None:
+    messages = {"answer": "is the locker available on tuesday",
+                "explain": "explain how the pump keeps pressure",
+                "short": "give me a short answer: is the pool open",
+                "form": "compare the two routes"}
+    for kind, message in messages.items():
+        p = reply_length.plan(message)
+        assert p and p[2] == kind
+        assert "what it does" in p[0], kind
+    answer = reply_length.plan(messages["answer"])[0]
+    assert "deduction" in answer and "next" in answer
 
 
 def test_a_record_gets_the_task_report() -> None:
@@ -117,7 +130,7 @@ def test_a_slash_command_and_the_gates_own_prompt_get_no_line() -> None:
 def test_planing_and_listen_do_not_ask_for_a_form() -> None:
     for text in ("root planing", "listen"):
         p = reply_length.plan(text)
-        assert p and p[2] == "answer" and p[3] == 70
+        assert p and p[2] == "answer" and p[3] == 100
         assert "it asks for a form" not in p[0]
 
 

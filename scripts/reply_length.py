@@ -24,17 +24,23 @@ two file counts and "show the whole text to review" twice came back in 36 and
 39 words without the text, and Chaehan said "now it just gives a short answer
 for any request without any concern for my need to know more" (Chaehan,
 2026-11-30). A message that says he still does not get it, or asks how or why
-something works, gets an explanation of at most 250 words, because "i still
+something works, gets an explanation of ~250 words, because "i still
 don't get what they can do in the treatment" needed the procedure itself. A
-message that asks for a short answer gets one sentence per thing asked, 25
-words per ask clamped to 40-120; the SHORT regex replaces the gate's CONCISE
+message that asks for a short answer gets one or two sentences per thing asked,
+30 words per ask clamped to 40-150; the SHORT regex replaces the gate's CONCISE
 here, and `reply_gate.py` keeps CONCISE for its own record. A message that asks
 for a long form (a comparison, options, a list, a plan, a draft, a summary, a
-table, step by step, in detail, thorough) gets 300 words. A message whose first
-word of a line is a task verb and that holds no "?" gets the report length, 60
-words: what is now true, where it changed, and what waits on him. Everything
-else is a plain answer, min(250, 70 + 50 * (asks - 1)) words, more only when a
-step he needs would otherwise be missing.
+table, step by step, in detail, thorough) gets ~300 words. A message
+whose first word of a line is a task verb and that holds no "?" gets the report
+length, 60 words: what is now true, where it changed, and what waits on him.
+Everything else is a plain answer, min(300, 100 + 60 * (asks - 1)) words, more
+only when a step he needs would otherwise be missing.
+
+Each line except show and task also asks for the context a smart reader outside
+the field needs: where the answer belongs in the whole, each term he has not
+used said by what it does, the one deduction that settles a point and no list
+of evidence, and the question he would ask next answered in a sentence or two.
+The word counts are guides, never a ceiling that drops a step he needs.
 
 The ask count is each "?" plus each clause that opens a sentence or follows
 "and", "but", "or", "also" with a question word or auxiliary, plus each "tell
@@ -90,6 +96,12 @@ FORM = re.compile(
     r"\b(?:explain|analy[sz]e|analysis|compar(?:e|ison)|options?|"
     r"list(?:s|ed|ing)?|plan(?:s|ned|ning|ner)?|draft|write up|summari[sz]e|"
     r"table|step by step|walk me through|in detail|thorough)\b", re.I)
+READER = ("Write for a smart reader outside this field: say first where the answer sits in the whole "
+          "(what the step is for, what it decides), say each term he has not used by what it does, and when "
+          "one deduction settles the point, give that step in place of a list of evidence. Stop at what changes "
+          "his decision, and when the question he would ask next takes a sentence or two, answer it here. "
+          "Spell out every abbreviation, leave out what his own field already knows, and use no bold labels.")
+
 QUESTION_START = re.compile(
     r"^(?:is|are|was|were|does|do|did|can|could|should|would|will|"
     r"how|what|why|which|where|when|who|whom|whose|whether|if)\b", re.I)
@@ -152,25 +164,26 @@ def plan(prompt: str, before: str | None = None) -> tuple[str, int, str, int] | 
                 "in the form asked, after one line that says what it is. No word limit. "
                 "Leave out commentary on what you did.]", n, "show", 0)
     if EXPLAIN.search(text):
-        return (head + "it asks for an explanation it does not have yet. Explain in plain words, as a chain "
-                "from the cause to what he sees, each step once, then what it means for him; at most 250 words. "
-                "No studies, sources or research path he did not ask for.]", n, "explain", 250)
+        return (head + "it asks for an explanation it does not have yet. " + READER + " Lay it out as a short "
+                "numbered chain from the cause to what he sees; ~250 words as a guide, never at the cost of a "
+                "step he needs. No studies, sources or research path.]", n, "explain", 250)
     if SHORT.search(text):
-        words = _clamp(25 * n, 40, 120)
-        return (head + f"it asks for a short answer. One sentence per thing asked, at most {words} words in all: "
-                "the answer with its decisive number.]", n, "short", words)
+        words = _clamp(30 * n, 40, 150)
+        return (head + f"it asks for a short answer: one or two sentences per thing asked, ~{words} words. A term he "
+                "has not used still gets what it does in a clause, and the one deduction that settles a point "
+                "beats a list of facts.]", n, "short", words)
     if FORM.search(text):
         return (head + "it asks for a form (a summary, options, a plan, a comparison or a draft). Open with the "
-                "answer in one sentence, then the few facts that make it credible; at most 300 words; a table or "
-                "list only for a real comparison or sequence.]", n, "form", 300)
+                "answer in one sentence. " + READER + " ~300 words as a guide; a table or list only for a real "
+                "comparison or sequence.]", n, "form", 300)
     if TASK.search(text) and "?" not in text:
         return (head + "it gives a task or a record. Report in one or two sentences what is now true and where "
                 "it changed (file, section, commit), and what waits on him.]", n, "task", 60)
-    words = min(250, 70 + 50 * (n - 1))
-    return (head + f"it asks {n} {plural}. Open with the answer to each, with its decisive "
-            "number. Then add only what he needs to act on it: the reason in a sentence or two and the consequence "
-            f"he could not deduce; at most {words} words, and more only when a step he needs would otherwise be missing. "
-            "No research path, no side facts, no headings.]", n, "answer", words)
+    words = min(300, 100 + 60 * (n - 1))
+    return (head + f"it asks {n} {plural}. Answer each first, with its decisive number. "
+            + READER + " A short numbered chain when the answer has steps; "
+            f"~{words} words as a guide, never at the cost of a step he needs. No research path, no headings.]",
+            n, "answer", words)
 
 
 def length(prompt: str, before: str | None = None) -> str | None:
@@ -184,7 +197,7 @@ def length_words(line: str | None) -> int | None:
     sets no limit ("No word limit"), so an unlimited reply is never over."""
     if not line or "No word limit" in line:
         return None
-    m = re.search(r"at most (\d+) words", line, re.I)
+    m = re.search(r"(?:~|at most )(\d+) words", line, re.I)
     return int(m.group(1)) if m else None
 
 
