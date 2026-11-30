@@ -271,3 +271,35 @@ def test_the_cli_reports_rhythm_hits(tmp_path) -> None:
     p = tmp_path / "reply.md"
     p.write_text("You booked it. You paid it. You claim it.\n")
     assert wording.main([str(p)]) == 2
+
+
+# ---- the enclosure line (RULES.md 37, failure 282) ----
+
+ENCLOSURE_FIX = ("enclosure line: a letter lists only what goes in the envelope; check each item is "
+                 "enclosed, or delete the line (RULES.md 37, failure 282)")
+
+
+def _enclosure_hits(text: str):
+    return [h for h in wording.lint_text(text, _rules()) if h[3] == ENCLOSURE_FIX]
+
+
+def test_the_2026_11_30_enclosure_line_warns_once() -> None:
+    # The line Text 1 of the 내용증명 carried: it named evidence that never went
+    # into the envelope, and no check reported it (failure 282).
+    text = ("첨부: 개별약정서, 서명인증서, 결제 영수증, 2026-06-30 이메일, 2026-06-29 통화 녹취, "
+            "2026-10-06 카카오톡, 미팅 기록.\n")
+    hits = _enclosure_hits(text)
+    assert [(line, level) for line, level, _m, _f in hits] == [(1, "warn")]
+
+
+def test_an_english_enclosure_line_warns_once() -> None:
+    assert [level for _l, level, _m, _f in _enclosure_hits("Enclosures: tax form")] == ["warn"]
+
+
+def test_an_enclosure_line_quoted_mid_line_is_left_alone() -> None:
+    text = 'The letter ended with "첨부: 개별약정서".\n'
+    assert _enclosure_hits(text) == []
+
+
+def test_an_evidence_line_is_not_an_enclosure_line() -> None:
+    assert _enclosure_hits("증거: 개별약정서, 서명인증서\n") == []
