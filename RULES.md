@@ -264,7 +264,7 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 
 **Run the checker before anything ships.**
 
-1. Write the finished text to a temp file and run `scripts/wording_lint.py` (agentkit) on it. This holds for every note, every message someone else receives and every working file (run sheets, session cards, flow notes). A re-render reads its text again. A chat reply is never drafted into a file for the check, since the extra step delays every reply: the reply gate checks it where the harness runs one (Claude Code's Stop hook, opencode's reply-gate plugin), and a program without one relies on the standards alone. Chaehan, 2026-11-30: "the write to file instruction is very inefficient. although it gives a better output it takes a delay. the goal was to make instructions so this additional step is not needed".
+1. Write the finished text to a temp file and run `scripts/wording_lint.py` (agentkit) on it. This holds for every note, every message someone else receives and every working file (run sheets, session cards, flow notes). A re-render reads its text again. A chat reply is never drafted into a file for the check, since the extra step delays every reply: it is written right from the standards, and the reply gate (Claude Code's Stop hook, opencode's reply-gate plugin) only logs its wording hits. Chaehan, 2026-11-30: "the write to file instruction is very inefficient. although it gives a better output it takes a delay. the goal was to make instructions so this additional step is not needed".
 2. A skill whose output Chaehan reads as finished prose keeps its own marker list beside the shared one and runs the checker with `--strict`, which fails every warn. A project may wrap the checker (KUBS: `pipeline.py lint --session N` in the socrates repo).
 3. Text quoted word for word from a source sits between `<!-- verbatim -->` and `<!-- end verbatim -->`. The checker skips it, and the render drops the two marker lines.
 
@@ -964,63 +964,28 @@ sent seven paragraphs, and elsewhere read core 1's moves as a minimum ("the
 default format is answer + 2-3 facts + one reversing fact"); across 145
 DeepSeek replies to messages of 60 words or fewer, 67 ran past 120 words.
 
-A length is set before the reply is written, never by sending the reply back.
-The harness reads what the message asks for (`scripts/reply_length.py`) and
-appends the length that fits it as a line `[reply_length ...]`: content to see
-(show the text, where did you change it, in a table) gets no word limit, an
-explanation Chaehan does not have yet ("i still don't get what they do") gets
-the chain in up to 250 words, a request aimed at the reply ("give concise
-answer") gets one sentence per thing asked, a summary, options or a plan get
-300, a task gets the report, and a plain question gets its answer, reason and
-consequence in 70 words plus 50 for each further thing asked. The line comes from
-Claude Code's UserPromptSubmit hook and from the opencode plugin
-`plugins/reply-gate`. The reply gate only records whether the reply kept that
-length. A send-back reaches Chaehan after the reply is read, so Chaehan reads
-the same answer twice and pays a model turn: on 2026-11-29 the gate sent 6 replies
-back for length. A test that day, two runs per question with the length line,
-gave 39 words where the prompt alone gave 101 on the Google Ads question, 115
-where it gave 517 on a three-part question, and 66 where it gave 266 on the
-follow-up ending "give concise answer", and every reply still answered each
-thing asked. Chaehan's words, on the send-back for an inferred one-thing
-message: "you overdid it with the gate. now every deepseek request in
-openchamber is followed by such an automatic message which triggers more
-processing and it doesn't make sense as it was already processed"; and on the
-send-back kept for a short-answer request: "the reprompt for a short answer is
-stupid. you must find a better mechanism to make deepseek or claude respond
-more concisely".
+Chaehan's question comes first, and no harness adds to it. From 2026-11-29
+to 2026-11-30 a script appended a line with word counts to each of Chaehan's
+messages, and a gate sent replies back for their wording. DeepSeek put the
+line's numbers above Chaehan's own words: asked "show the whole text to
+review", it reasoned "Can't paste much in 50 words" and gave line numbers. The
+gate sent 17 of 88 opencode replies back on 2026-11-30, each one a second copy
+of the answer in Chaehan's chat. Both were removed that day, and the length now
+rests on this rule and core 1 alone: the answer to what Chaehan asked comes
+first, what Chaehan asks to see is shown in full, and the rest is as short as
+the context Chaehan needs allows. A change to these rules is tested on the
+turns where Chaehan had to ask again, and it passes when the reply holds what
+the follow-up asked for; a word count shows only that a reply got shorter.
+Chaehan, 2026-11-30: "i think your rules got out of hand - deepseek obeys them
+more than my clear instruction to show specific text! ... you overengineered.
+the priority is to answer my questions".
 
-A change to the length is tested on the turns where Chaehan had to ask again,
-and it passes when the reply holds what Chaehan asked for in the follow-up; a word
-count shows only that a reply got shorter. The first length line capped every
-reply by its count of questions, and its test counted words and whether each
-question got an answer. On 2026-11-30 "show the whole text to review" got 36
-and 39 words twice without the text, and "where in the memory did you replace
-the words?" got two file counts, so Chaehan asked for a table. Chaehan's words: "now
-it just gives a short answer for any request without any concern for my need
-to know more". Run on those turns, the length by kind gave every place with its
-before and after (253 words, 46 before), the whole text (958, 53 before) and
-the procedure in plain words (220, 53 before), and the Google Ads question
-stayed at 73 words.
-
-The kind is a guess from the message's words, and the model reads the whole
-message. So the keyword list decides only the case with no limit, and every
-other line ends by handing the call back to the model: when the message asks
-to see something, in any words, the reply shows all of it, and the line's
-count covers only the words around it. On 2026-11-30 seven ordinary phrasings
-missed the list ("let me review the sections", "paste the changed sections",
-"give me the full wording" among them). Asked to review some sections of a
-file, the line without the hand-back got 18 and 203 words and no text; the
-line with it got 451 and 571 words with 14 and 17 quoted passages. Chaehan,
-2026-11-30: "why does deepseek not get my clear instruction to show the text?
-i think the rules are too strict and narrowminded".
-
-Concise keeps the context Chaehan needs to follow the answer, and each length
-line asks for it: the larger task the answer belongs to (what the step is
+Concise keeps the context Chaehan needs to follow the answer: the larger task the answer belongs to (what the step is
 for, what it decides), each term Chaehan has not used said by what it does,
 one deduction over a list of evidence when that step settles the point,
 nothing Chaehan's own field already knows, and the question Chaehan would ask
-next answered when it takes a sentence or two. The word counts are guides,
-never a reason to cut a step Chaehan needs. Chaehan, 2026-11-30: "if i ask a plain question
+next answered when it takes a sentence or two. No word count is a reason to
+cut a step Chaehan needs. Chaehan, 2026-11-30: "if i ask a plain question
 but the answer needs explanation then give that explanation in a structured
 systematic but concise way. many of my repeated questions ... came bec deepseek
 didn't give any context". Run on two turns where Chaehan had asked again, a concise
