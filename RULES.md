@@ -1002,6 +1002,20 @@ before and after (253 words, 46 before), the whole text (958, 53 before) and
 the procedure in plain words (220, 53 before), and the Google Ads question
 stayed at 73 words.
 
+Concise keeps the context Chaehan needs to follow the answer, and each length
+line asks for it: the larger task the answer belongs to (what the step is
+for, what it decides), each term Chaehan has not used said by what it does,
+one deduction over a list of evidence when that step settles the point,
+nothing Chaehan's own field already knows, and the question Chaehan would ask
+next answered when it takes a sentence or two. The word counts are guides,
+never a reason to cut a step Chaehan needs. Chaehan, 2026-11-30: "if i ask a plain question
+but the answer needs explanation then give that explanation in a structured
+systematic but concise way. many of my repeated questions ... came bec deepseek
+didn't give any context". Run on two turns where Chaehan had asked again, a concise
+follow-up then said how the finding was made and what the procedure reaches,
+and a failure analysis opened with the two-step frame and the one deduction
+that cleared the other step.
+
 **Every part of the question gets its own verdict, and a mechanism is not a
 verdict.** A yes/no question opens with the yes or the no, except one that
 asks whether the user's amount is enough, which opens with the norm (next
