@@ -134,11 +134,20 @@ class Guard:
             return None
         return absolute
 
+    def _created(self, absolute: str) -> bool:
+        """A file the run itself wrote exists on both machines."""
+        if os.path.isdir(absolute) or not _exists(absolute):
+            return False
+        return _mtime(absolute) >= self.session_start
+
     def open_hit(self, path) -> str | None:
         absolute = _abspath(path)
         if not absolute:
             return None
         real = _real(absolute)
+        if self._created(absolute):
+            # A file this run created exists on both machines, wherever it is.
+            return None
         if self._in_host_paths(real):
             return absolute if _exists(absolute) else None
         if self.repo_root and _under(real, self.repo_root):
