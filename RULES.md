@@ -965,9 +965,14 @@ default format is answer + 2-3 facts + one reversing fact"); across 145
 DeepSeek replies to messages of 60 words or fewer, 67 ran past 120 words.
 
 A length is set before the reply is written, never by sending the reply back.
-The harness counts a length from Chaehan's message (`scripts/reply_length.py`:
-the things it asks, whether it asks for a short answer, whether it asks for a
-long form) and appends it to the message as a line `[reply_length ...]`, from
+The harness reads what the message asks for (`scripts/reply_length.py`) and
+appends the length that fits it as a line `[reply_length ...]`: content to see
+(show the text, where did you change it, in a table) gets no word limit, an
+explanation Chaehan does not have yet ("i still don't get what they do") gets
+the chain in up to 250 words, a request aimed at the reply ("give concise
+answer") gets one sentence per thing asked, a summary, options or a plan get
+300, a task gets the report, and a plain question gets its answer, reason and
+consequence in 70 words plus 50 for each further thing asked. The line comes from
 Claude Code's UserPromptSubmit hook and from the opencode plugin
 `plugins/reply-gate`. The reply gate only records whether the reply kept that
 length. A send-back reaches Chaehan after the reply is read, so Chaehan reads
@@ -983,6 +988,19 @@ processing and it doesn't make sense as it was already processed"; and on the
 send-back kept for a short-answer request: "the reprompt for a short answer is
 stupid. you must find a better mechanism to make deepseek or claude respond
 more concisely".
+
+A change to the length is tested on the turns where Chaehan had to ask again,
+and it passes when the reply holds what Chaehan asked for in the follow-up; a word
+count shows only that a reply got shorter. The first length line capped every
+reply by its count of questions, and its test counted words and whether each
+question got an answer. On 2026-11-30 "show the whole text to review" got 36
+and 39 words twice without the text, and "where in the memory did you replace
+the words?" got two file counts, so Chaehan asked for a table. Chaehan's words: "now
+it just gives a short answer for any request without any concern for my need
+to know more". Run on those turns, the length by kind gave every place with its
+before and after (253 words, 46 before), the whole text (958, 53 before) and
+the procedure in plain words (220, 53 before), and the Google Ads question
+stayed at 73 words.
 
 **Every part of the question gets its own verdict, and a mechanism is not a
 verdict.** A yes/no question opens with the yes or the no, except one that
@@ -2963,7 +2981,7 @@ is visible at a glance.
 A level holds at most seven items. More than seven siblings is a pile, not a
 list: group them under at most seven points, and cut the items Chaehan does not
 decide on (the prices of brands he will not buy, a study's subscales). The note
-gate's T12 fails it.
+gate's T12 fails it. A brief that hands a note edit to another agent writes each list in its replacement text as list markup, one item per line, since the surgical edit path never runs the note gate (failure 284).
 
 Failure mode: numbered items delivered as running prose, points the user
 counts left unnumbered, a heading phrase left inline with its content, or a
@@ -2975,7 +2993,7 @@ and "always make a new line for a subheader that ends with a colon".
 
 Neighbours: rules 42 and 67.
 
-Evidence: failure 57, and the entry "Evidence for rule 106", in socrates `agent/failures.md`.
+Evidence: failures 57 and 284, and the entry "Evidence for rule 106", in socrates `agent/failures.md`.
 
 ### 107. A rebuild is acceptance-tested against the standard, not against the copy it reproduces
 
@@ -3391,13 +3409,14 @@ When the user hands settled text and names where it goes, the edit is the first 
 
 - The user's strings are content, not pointers (rule 76): they go in verbatim, to every carrier he named, in the first turn that can reach them.
 - When one carrier needs a heavier pass (a Keynote deck, a rebuild, a gate), the light carriers land first anyway; the heavy pass follows and never blocks them.
+- A handed-over edit counts the same way. An edit put into one brief with a heavier build lands only when the build ends, so the light edit goes to the other agent in its own brief first, and the fact Chaehan needs to act (an address, a number) goes into the reply at once (failure 284).
 - Sibling of rule 139: 139 covers work he will iterate, 140 covers a change he has already specified.
 
 Instruction basis: 2026-10-11, E05: "you must change the slide in e05 and script! why didn't you get that? ... then commit" - the message carried the finished text; two hours of recon, definitions and summaries followed, and the edits took two tool calls when they finally ran.
 
 Neighbours: rules 76 and 139.
 
-Evidence: failure 27, and the entry "Evidence for rule 140", in socrates `agent/failures.md`.
+Evidence: failures 27 and 284, and the entry "Evidence for rule 140", in socrates `agent/failures.md`.
 
 ### 141. A file that moves under a pass is re-read at its changed lines, never from the top of the world
 
