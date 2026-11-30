@@ -2566,6 +2566,7 @@ Sending is irreversible and lands with a third party. Before the agent sends any
 
 - **They has read the exact text.** "Send it" authorizes the draft they saw, not a variant of it. If anything changes after that point, the changed version comes back to them before it goes.
 - **Every field the recipient needs is filled.** A letter or form to an authority wants the identifiers, dates, addresses and numbers that let the recipient match the case. When the agent does not hold one, it asks for it. It never drops the field, never replaces it with "available on request", and never guesses. A message missing the field that makes it actionable has not been sent; it has been filed.
+- **A step Chaehan does in person names the same fields.** A note that tells Chaehan to post or submit a document at a counter writes out every field the counter asks for, ready to copy: the addressee and the sender with their postal codes, and the service to ask for (내용증명 with 배달증명). A short name such as ㈜선우 leaves Chaehan to look the rest up at the window (failure 283).
 
 Official recipients raise the bar: for tax authorities, immigration authorities, banks and registries, collect the field list before drafting, from the office's own instructions or the blank form, and hold the send until each field is filled or the user has decided to omit that one.
 
@@ -2573,7 +2574,7 @@ Failure mode: an irreversible message sent without their eyes on the final text,
 
 Neighbours: rules 37, 94 and 103.
 
-Evidence: none recorded in socrates `agent/failures.md`.
+Evidence: failure 283 in socrates `agent/failures.md`.
 
 ### 85. A letter to an authority is prose to one reader: short, with the duty and the amount stated plainly
 
@@ -3220,7 +3221,7 @@ Evidence: the entry "Evidence for rule 124" in socrates `agent/failures.md`.
 
 Cropping, scaling and edge checks describe the object; they say nothing about the slide it lands on. After any placement, look at the rendered slide the way a viewer sees it: the air above the object, below it, to its sides, and whether the object sits where the reader expects it inside the deck's own frame. A figure that is perfectly trimmed, perfectly colour-matched and perfectly measured can still float 231 px below the title band with the whole lower half of the slide empty, and none of the object's own numbers will say so.
 
-The anchor is the deck's geometry - the band's bottom edge, the page-number box, the slide's margins - never the object's habit. An object that does not fill its axis is centred in the space it leaves, not pushed to one edge. When the user names a placement in one phrase ("centred", "at the bottom", "as large as it goes"), that phrase governs the whole slide, and the proof delivered is a render of the full slide rather than a measurement of the object.
+The anchor is the deck's geometry - the band's bottom edge, the page-number box, the slide's margins - never the object's habit. An object that does not fill its axis is centred in the space it leaves, not pushed to one edge. When the user names a placement in one phrase ("centred", "at the bottom", "as large as it goes"), that phrase governs the whole slide, and the proof delivered is a render of the full slide rather than a measurement of the object. The same holds for any page a person prints: a letter PDF is checked on its rendered page (the blocks standing apart, the title, the room to sign), since its extracted text reads the same whether the blocks stand apart or run together (failure 283).
 
 An element that carries a direction is judged by the direction and by its target, not by its own box. A pointer, an arrow, a speech bubble's tail, a callout corner: the direction is read first - it must aim at the thing it refers to, not away from it - and then the element's extent is read against that thing, because a pointer that reaches over its target is no better than one that points the wrong way. A shape copied from a source arrives with the orientation the source's layout needed; placing it somewhere else means re-checking which way it points. Shrinking or mirroring the shape is a separate edit from placing it, and both are confirmed on the rendered slide.
 
@@ -3228,19 +3229,19 @@ Failure mode, 2026-10-09 (E05 slides 10-13): four book diagrams were re-rendered
 
 Neighbours: rules 134, 156 and 229.
 
-Evidence: failure 85, and the entry "Evidence for rule 125", in socrates `agent/failures.md`.
+Evidence: failures 85 and 283, and the entry "Evidence for rule 125", in socrates `agent/failures.md`.
 
 ### 126. A change carries its landing into the next step, computed, not flagged
 
 When the user sets something up that lands in a later step - homework due at the next session, a deliverable due later in a plan, a booking that moves an itinerary - the later step's live artifacts are rebuilt in the same pass: the block it adds, where it sits, and the minutes it moves, worked to the number. A note, a log line or an "open item" that observes the consequence is not the work; the user does not want to discover the landing missing. When the fit is a genuine choice, put it to him as a short decision before the build, not as an inferred cut.
 
-A date or plan he states is the fixed point, and a booking it contradicts is the job it creates: name the booking, its reference and the date it must move to, and put it first in any list of open jobs. Writing the booking as a limit on the plan ("the 26 February end of the window only works if you move that flight earlier") inverts the two, and a job list built from the open markers alone misses every booking his new plan broke. Every booking the new date touches is checked, beyond the row he named (failure 271).
+A date or plan he states is the fixed point, and a booking it contradicts is the job it creates: name the booking, its reference and the date it must move to, and put it first in any list of open jobs. Writing the booking as a limit on the plan ("the 26 February end of the window only works if you move that flight earlier") inverts the two, and a job list built from the open markers alone misses every booking his new plan broke. Every booking the new date touches is checked, beyond the row he named (failure 271). A route he changes works the same way: when he moves a filing from an online form to a post office window, every part of the note that describes the old route is rewritten in the same pass, its steps, its table row and the prompt that walks him through it (failure 283).
 
 Failure mode, 2026-10-09: the S4 homework's Monday presentations (2 people per team, 1 minute each) were filed into S4's script, sheet and feedback, and the fact that S5 had no slot for them sat as an open item. The user: "i expected you to think about the consequences it has on the script and runsheet for s5. you didn't at all, that's terrible! you must have realized: the homework presentations will take a long time, so they must be before the jtbd lecture and much longer 20min. I also must conceive a new and short warmup. maybe as as part of the welcome which will extend to 10min."
 
 Neighbours: rules 72 and 77.
 
-Evidence: failure 271, and the entry "Evidence for rule 126" in socrates `agent/failures.md`.
+Evidence: failures 271 and 283, and the entry "Evidence for rule 126" in socrates `agent/failures.md`.
 
 ### 127. Shared attributes become a table, and a summary relates its parts
 
