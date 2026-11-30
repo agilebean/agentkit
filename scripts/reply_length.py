@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""The reply budget: one length line appended to the user's message before the reply.
+"""The reply length: one length line appended to the user's message before the reply.
 
 The reply gate used to check length after the reply was written and send it
 back, so Chaehan read the same answer twice and paid a turn (Chaehan,
 2026-11-29: "the reprompt for a short answer is stupid. you must find a better
-mechanism"). The budget goes in before the reply instead: the harness reads
+mechanism"). The length goes in before the reply instead: the harness reads
 the turn's message, counts what it asks, and appends one line that names the
 length. A test on 2026-11-29 shortened DeepSeek's replies from 101 to 39 words
 on the Google Ads question, from 517 to 115 on the gum question and from 266 to
 66 on the follow-up that ended "give concise answer", and every reply still
 answered each thing asked.
 
-This file is the whole budget for both harnesses (RULES.md 257). Claude Code
+This file is the whole length for both harnesses (RULES.md 257). Claude Code
 calls it from a UserPromptSubmit hook with `--claude-prompt`; the opencode
 plugin `plugins/reply-gate` calls it with `--text` and appends the line to the
-last user message. The budget is a function of the message alone: one line per
+last user message. The length is a function of the message alone: one line per
 message, cached by the plugin so a tool loop spawns Python once.
 
 Three kinds. A message that asks for a short answer (CONCISE, from
@@ -23,7 +23,7 @@ to 40-120. A message that asks for a long form (FORM: explain, analyse,
 compare, options, a list, a plan, a draft, a summary, a table, step by step,
 in detail, thorough) gets "Open with the answer in one sentence; the rest is
 the few facts that make it credible", 300 words. Research words (research,
-find, search, investigate, check) do not lift the budget, because Chaehan
+find, search, investigate, check) do not lift the length, because Chaehan
 still wants the answer short. Everything else is normal: "Answer each in at
 most two sentences", 40 words per ask clamped to 50-160.
 
@@ -36,9 +36,9 @@ A slash command and the gate's own prompt get no line. A message of
 CONTINUATION_WORDS or fewer ("go on", "yes do it") is read with the message
 before it through `turn_prompt`.
 
-The budget fails open: an error prints nothing and exits 0, so a broken
-budget never keeps a message from the model. Each harness call that produces a
-line appends one record (harness, source "budget", asks, kind, words) to the
+The length fails open: an error prints nothing and exits 0, so a broken
+length never keeps a message from the model. Each harness call that produces a
+line appends one record (harness, source "length", asks, kind, words) to the
 gate's log, ~/.cache/agentkit/reply-gate/log.jsonl.
 """
 from __future__ import annotations
@@ -65,7 +65,7 @@ QUESTION_START = re.compile(
     r"^(?:is|are|was|were|does|do|did|can|could|should|would|will|"
     r"how|what|why|which|where|when|who|whom|whose|whether|if)\b", re.I)
 ASK_VERB = re.compile(r"\b(?:tell me|find out|check)\b", re.I)
-BUDGET_LINE = re.compile(r"\[Reply budget,[^\]]*\]")
+LENGTH_LINE = re.compile(r"\[reply_length,[^\]]*\]")
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 # A clause starts a sentence, follows a connector, or follows a comma, a
 # semicolon or a colon: "i can mouth wash, is that the same" asks a second thing.
@@ -105,7 +105,7 @@ def plan(prompt: str, before: str | None = None) -> tuple[str, int, str, int] | 
     text = gate.turn_prompt([prompt, before] if before else [prompt])
     if not text:
         return None
-    text = BUDGET_LINE.sub("", text).strip()
+    text = LENGTH_LINE.sub("", text).strip()
     if not text:
         return None
     stripped = text.lstrip()
@@ -129,7 +129,7 @@ def plan(prompt: str, before: str | None = None) -> tuple[str, int, str, int] | 
     asked = f"it asks {n} {plural}"
     if concise:
         asked += ", and asks for a short answer"
-    line = (f"[Reply budget, set by the harness from this message: {asked}. "
+    line = (f"[reply_length, set by the harness from this message: {asked}. "
             f"{rule}, in the order asked, at most {words} words in all: the answer "
             "with its decisive number first, then the consequence the reader could "
             "not deduce. Leave out every fact the message does not ask about. "
@@ -138,21 +138,21 @@ def plan(prompt: str, before: str | None = None) -> tuple[str, int, str, int] | 
     return line, n, kind, words
 
 
-def budget(prompt: str, before: str | None = None) -> str | None:
-    """The budget line for one user message, or None."""
+def length(prompt: str, before: str | None = None) -> str | None:
+    """The length line for one user message, or None."""
     p = plan(prompt, before)
     return p[0] if p else None
 
 
-def budget_words(line: str | None) -> int | None:
-    """The word count a budget line names, or None."""
+def length_words(line: str | None) -> int | None:
+    """The word count a length line names, or None."""
     m = re.search(r"at most (\d+) words", line or "")
     return int(m.group(1)) if m else None
 
 
 def _log(harness: str, p: tuple[str, int, str, int]) -> None:
     gate.log({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "harness": harness,
-              "source": "budget", "asks": p[1], "kind": p[2], "words": p[3]})
+              "source": "length", "asks": p[1], "kind": p[2], "words": p[3]})
 
 
 def claude_prompt() -> int:
@@ -166,7 +166,7 @@ def claude_prompt() -> int:
         _log("claude-code", p)
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                                  "additionalContext": p[0]}}))
-    except Exception:  # the budget must never break a session
+    except Exception:  # the length must never break a session
         pass
     return 0
 
@@ -178,9 +178,9 @@ def text_prompt(before: str | None = None) -> int:
         p = plan(prompt, before)
         if not p:
             return 0
-        _log(os.environ.get("REPLY_BUDGET_HARNESS") or "cli", p)
+        _log(os.environ.get("REPLY_LENGTH_HARNESS") or "cli", p)
         print(p[0])
-    except Exception:  # the budget must never break a session
+    except Exception:  # the length must never break a session
         pass
     return 0
 

@@ -20,14 +20,14 @@ Usage:
   reply_gate.py --opencode          opencode plugin: {"session", "parent", "messages"} on stdin
   reply_gate.py [--strict] FILE | - a draft by hand: the text in a file or on stdin
 
-Length never sends a reply back. The budget goes in before the reply:
-`reply_budget.py` reads the turn's message from Claude Code's
+Length never sends a reply back. The length goes in before the reply:
+`reply_length.py` reads the turn's message from Claude Code's
 UserPromptSubmit hook and from the opencode plugin, and both append one line
 that names the length. The gate only records whether the reply kept that
-budget: `budget_words` and `over_budget` in its log line. A message of
+length: `length_words` and `over_length` in its log line. A message of
 CONTINUATION_WORDS or fewer ("go on", "yes do it") is read with the request
 before it. On 2026-11-29, 3 of 13 DeepSeek replies went back for length and
-none of their messages asked for a short answer; the budget line replaced
+none of their messages asked for a short answer; the length line replaced
 that send-back (Chaehan, 2026-11-29: "the reprompt for a short answer is
 stupid. you must find a better mechanism").
 
@@ -49,7 +49,7 @@ in ~/.cache/agentkit/reply-gate/claims/, pruned after 30 days) gates it, and
 every other run passes it.
 
 Every harness run appends one line to ~/.cache/agentkit/reply-gate/log.jsonl
-(words, flags, warns, budget_words, over_budget, blocked), the record that shows
+(words, flags, warns, length_words, over_length, blocked), the record that shows
 whether the standard is active; a run by hand on a draft is not logged. The
 gate fails open: an error is logged and the reply goes through (an opencode
 run exits 1).
@@ -318,31 +318,31 @@ def log(record: dict) -> None:
         pass
 
 
-def budget_of(prompt: str | None) -> tuple[str | None, int | None]:
-    """The turn's budget line and its word count, or (None, None). A budget
-    that fails never blocks the reply: length is recorded, not enforced."""
+def length_of(prompt: str | None) -> tuple[str | None, int | None]:
+    """The turn's length line and its word count, or (None, None). A length
+    that fails never blocks the reply: it is recorded, not enforced."""
     if not prompt:
         return None, None
     try:
-        import reply_budget
-        line = reply_budget.budget(prompt)
-        return line, reply_budget.budget_words(line)
+        import reply_length
+        line = reply_length.length(prompt)
+        return line, reply_length.length_words(line)
     except Exception:
         return None, None
 
 
 def gate(text: str, record: dict, strict: bool, second_pass: bool, prompt: str | None = None) -> str | None:
     """One harness run on one reply: logged, and the reason when it goes back.
-    Only wording sends a reply back; length is recorded against the budget."""
+    Only wording sends a reply back; length is recorded against the line."""
     if second_pass:
         record["second_pass"] = True
     hits = check(text)
-    _line, budget_words = budget_of(prompt)
+    _line, length_words = length_of(prompt)
     words = len(text.split())
     record.update(words=words, flags=sum(h[1] == "flag" for h in hits),
                   warns=sum(h[1] == "warn" for h in hits),
-                  budget_words=budget_words,
-                  over_budget=bool(budget_words is not None and words > budget_words))
+                  length_words=length_words,
+                  over_length=bool(length_words is not None and words > length_words))
     record["blocked"] = bool(text.strip()) and blocks(hits, strict) and not second_pass
     log(record)
     return reason(hits, text) if record["blocked"] else None

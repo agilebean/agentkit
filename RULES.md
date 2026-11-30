@@ -965,14 +965,14 @@ default format is answer + 2-3 facts + one reversing fact"); across 145
 DeepSeek replies to messages of 60 words or fewer, 67 ran past 120 words.
 
 A length is set before the reply is written, never by sending the reply back.
-The harness counts a budget from Chaehan's message (`scripts/reply_budget.py`:
+The harness counts a length from Chaehan's message (`scripts/reply_length.py`:
 the things it asks, whether it asks for a short answer, whether it asks for a
-long form) and appends it to the message as a line `[Reply budget ...]`, from
+long form) and appends it to the message as a line `[reply_length ...]`, from
 Claude Code's UserPromptSubmit hook and from the opencode plugin
-`plugins/reply-gate`. The reply gate only records whether the reply kept the
-budget. A send-back reaches Chaehan after the reply is read, so Chaehan reads
+`plugins/reply-gate`. The reply gate only records whether the reply kept that
+length. A send-back reaches Chaehan after the reply is read, so Chaehan reads
 the same answer twice and pays a model turn: on 2026-11-29 the gate sent 6 replies
-back for length. A test that day, two runs per question with the budget line,
+back for length. A test that day, two runs per question with the length line,
 gave 39 words where the prompt alone gave 101 on the Google Ads question, 115
 where it gave 517 on the gum question, and 66 where it gave 266 on the
 follow-up ending "give concise answer", and every reply still answered each

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import plugin, { DONE, budgetOnContext, gateOnTurnEnd } from "./index.ts"
+import plugin, { DONE, gateOnTurnEnd, lengthOnContext } from "./index.ts"
 
 // The real gate runs on these: the plugin is only the trigger, so its tests are
 // the round trip through scripts/reply_gate.py --opencode. The reply rules
@@ -16,8 +16,8 @@ beforeEach(() => {
   log = join(mkdtempSync(join(tmpdir(), "reply-gate-")), "log.jsonl")
   process.env.REPLY_GATE_LOG = log
   delete process.env.REPLY_GATE_SCRIPT
-  delete process.env.REPLY_BUDGET_SCRIPT
-  delete process.env.BUDGET_COUNT
+  delete process.env.REPLY_LENGTH_SCRIPT
+  delete process.env.LENGTH_COUNT
 })
 const records = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [])
 
@@ -137,7 +137,7 @@ describe("fail open", () => {
   })
 })
 
-// The budget hook: the line goes into the last user message before the model
+// The length hook: the line goes into the last user message before the model
 // sees it, once per message, and never into the gate's own prompt.
 type Part = { type: string; text?: string }
 type Turn = { role: string; content: Part[] }
@@ -145,43 +145,43 @@ const turn = (text: string): Turn => ({ role: "user", content: [{ type: "text", 
 const answer = (text: string): Turn => ({ role: "assistant", content: [{ type: "text", text }] })
 const lastText = (m: Turn) => m.content.filter((p) => p.type === "text").at(-1)?.text
 
-describe("reply budget", () => {
+describe("reply length", () => {
   test("the line is appended to the last user message", async () => {
     const message = turn("Is it due?")
-    await budgetOnContext()({ messages: [message, answer("Checking.")] })
+    await lengthOnContext()({ messages: [message, answer("Checking.")] })
     expect(message.content).toHaveLength(2)
-    expect(lastText(message)).toContain("[Reply budget,")
+    expect(lastText(message)).toContain("[reply_length,")
     expect(lastText(message)).toContain("at most 50 words")
   })
 
   test("the gate's own prompt gets no line", async () => {
     const message = turn("The reply gate (agentkit scripts/reply_gate.py, core 4) found these in the reply you just sent:")
-    await budgetOnContext()({ messages: [message] })
+    await lengthOnContext()({ messages: [message] })
     expect(message.content).toHaveLength(1)
   })
 
-  test("a tool loop of many steps spawns the budget once and appends the same line", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "reply-budget-"))
-    const script = join(dir, "budget.py")
-    writeFileSync(script, 'import os, sys\nopen(os.environ["BUDGET_COUNT"], "a").write("x\\n")\nsys.stdout.write("[Reply budget, counted.]\\n")\n')
-    process.env.REPLY_BUDGET_SCRIPT = script
-    process.env.BUDGET_COUNT = join(dir, "count.txt")
+  test("a tool loop of many steps spawns the length once and appends the same line", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "reply-length-"))
+    const script = join(dir, "length.py")
+    writeFileSync(script, 'import os, sys\nopen(os.environ["LENGTH_COUNT"], "a").write("x\\n")\nsys.stdout.write("[reply_length, counted.]\\n")\n')
+    process.env.REPLY_LENGTH_SCRIPT = script
+    process.env.LENGTH_COUNT = join(dir, "count.txt")
     const message = turn("Is it due?")
-    const cb = budgetOnContext()
+    const cb = lengthOnContext()
     await cb({ messages: [message] })
     await cb({ messages: [message, answer("Checking.")] })
     await cb({ messages: [message, answer("Done.")] })
-    expect(readFileSync(process.env.BUDGET_COUNT, "utf8").trim().split("\n")).toHaveLength(1)
-    expect(message.content.filter((p) => p.text === "[Reply budget, counted.]")).toHaveLength(1)
+    expect(readFileSync(process.env.LENGTH_COUNT, "utf8").trim().split("\n")).toHaveLength(1)
+    expect(message.content.filter((p) => p.text === "[reply_length, counted.]")).toHaveLength(1)
   })
 
-  test("a missing budget script appends nothing and is logged", async () => {
-    process.env.REPLY_BUDGET_SCRIPT = join(tmpdir(), "no-such-reply-budget.py")
+  test("a missing length script appends nothing and is logged", async () => {
+    process.env.REPLY_LENGTH_SCRIPT = join(tmpdir(), "no-such-reply-length.py")
     const message = turn("Is it due?")
-    await budgetOnContext()({ messages: [message] })
+    await lengthOnContext()({ messages: [message] })
     expect(message.content).toHaveLength(1)
     expect(records()[0]).toMatchObject({ source: "plugin" })
-    expect(records()[0].error).toContain("budget:")
+    expect(records()[0].error).toContain("length:")
   })
 })
 
