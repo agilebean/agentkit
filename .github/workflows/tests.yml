@@ -14,6 +14,6 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install
-        run: python -m pip install -e ".[config,gmail,evernote]" pytest numpy selenium soundfile reportlab
+        run: python -m pip install -e ".[config,gmail,evernote]" pytest numpy selenium soundfile reportlab pypdf
       - name: Test
         run: python -m pytest -q -rs --strict-markers -m "not macos and not private"
