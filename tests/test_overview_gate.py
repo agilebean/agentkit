@@ -142,6 +142,16 @@ def test_a_date_notes_turning_point_stays_prose():
     assert any(f.startswith("T5 section is prose") for f in gate.check(other, note=True, person="Yuna Kim"))
 
 
+def test_a_talk_notes_analysis_stays_prose():
+    """Chaehan, 2026-12-03: a talk is read as a whole, so its sections are not bulleted."""
+    talk = ("## What happened between you\nShe asked about the trip. You answered with a plan. "
+            "Her voice went quiet. The evening ended early. You both agreed to talk again.\n")
+    assert not any(f.startswith("T5 section is prose") for f in gate.check(talk, note=True, person="Yuna Kim"))
+    assert any(f.startswith("T5 section is prose") for f in gate.check(talk, note=True))
+    other = talk.replace("What happened between you", "Notes")
+    assert any(f.startswith("T5 section is prose") for f in gate.check(other, note=True, person="Yuna Kim"))
+
+
 ORIG = """## Assembly
 Your body runs it in two stages.
 - Arousal comes first.
