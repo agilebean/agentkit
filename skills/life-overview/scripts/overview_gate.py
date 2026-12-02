@@ -339,9 +339,12 @@ def _verbatim_kept(draft: str, verbatim: str) -> list[str]:
     return out
 
 
-# A note about another person tells its turning point as a story in paragraphs.
+# A note about another person tells its story in paragraphs: the date-analysis
+# skill tells the turning point of a date and, in talk mode, what happened
+# between you, the patterns from before and your plan and talk as prose.
 # With `person`, T5 leaves these sections to prose.
-STORY_SECTIONS = frozenset({"The turning point"})
+STORY_SECTIONS = frozenset({"The turning point", "What happened between you",
+                            "Patterns from before", "Your plan and talk"})
 
 
 def _prose_sections(md: str, is_v=lambda l: False, story: frozenset = frozenset()) -> list[str]:
