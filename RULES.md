@@ -3446,13 +3446,14 @@ When the user assigns work and rules a target out - "not the keynote", "don't fi
 
 - The exclusion outranks proximity and convenience: quick, useful or already in reach does not make the excluded work the session's.
 - When the assigned object is a diagnosis ("investigate why X happened"), the reasons are the deliverable: the answer leads with the causes, each with its measurement; repairs are not the session's work unless the user asks for them.
+- A matter the last turns settled is named in one clause and kept out of the new work: an answer about what comes next, and a brief for the next session, is built from what is still open (failure 295).
 - A source the user names (a transcript at a path, a file) is the object, and a skill's default source stays unread while that file exists; when the skill says otherwise, his words win and the skill is edited in the same turn.
 
 Instruction basis: 2026-10-11, E05: the task after the stalled session was the agent's own system architecture; the session still ran a full pass over the slide material (md rows, script bullets, notes, log, printout) and closed on it. The user: "you didn't solve the task i gave ... you need to look into the system architecture of the agent to improve the performance instead of trying to fix the keynote which i told you not to do at all! i want the reasons for the endless session!!!"
 
 Neighbours: rules 140, 220 and 233.
 
-Evidence: failures 29 and 211, and the entry "Evidence for rule 142", in socrates `agent/failures.md`.
+Evidence: failures 29, 211 and 295, and the entry "Evidence for rule 142", in socrates `agent/failures.md`.
 
 ### 143. An element's presence in the file is not proof it is live — check the record that produced it before putting it to a vote
 
