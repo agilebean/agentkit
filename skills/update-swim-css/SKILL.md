@@ -31,15 +31,15 @@ Two variations in the swim itself, each kept the way the user states it:
   200 m at 303 x 4/5 = 242 s (4:02). Record that value in `test_200m_sec` and
   say in the comment that it came from the 250 m trial.
 
-Zone rule (set by the user; uniform 6 s steps since 2026-12-04, 8 s before
-that from 2026-09-30), applied to the rounded CSS:
+Zone rule (set by the user; uniform 8 s steps since 2026-09-30), applied to
+the rounded CSS:
 
-| Zone | Rule | Example (CSS 2:12) |
+| Zone | Rule | Example (CSS 2:01) |
 |------|------|--------------------|
-| 60%  | CSS + 6 s   | 2:18 (aerobic) |
-| 70%  | CSS         | 2:12 (8 x 100m) |
-| 80%  | CSS - 6 s   | 2:06 |
-| 90%  | CSS - 12 s  | 2:00 |
+| 60%  | CSS + 8 s   | 2:09 (aerobic) |
+| 70%  | CSS         | 2:01 |
+| 80%  | CSS - 8 s   | 1:53 |
+| 90%  | CSS - 16 s  | 1:45 |
 
 The 60% row is open at the slow end: every pace at or slower than its target
 is also 60% (otherwise slow paces would have no category). All stored values
