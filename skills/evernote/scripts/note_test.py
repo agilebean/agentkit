@@ -16,6 +16,11 @@ prints nothing; a server that fails to start falls back to `--standalone`. Provi
 (opencode-go/deepseek-v4.1-flash#high), then the direct DeepSeek API (deepseek/deepseek-flash#high). A provider
 error (spent quota, model unavailable, cut connection) moves the same session to the next provider at once.
 
+`--model provider/model#variant` (repeatable) replaces those two in the order given, so any model opencode
+offers runs the build and a skill that names note_test.py is not tied to DeepSeek; `--start` and `--variant` are
+ignored then, and the availability probe runs against the first model given. With no `--model`, the chain is
+unchanged.
+
 Quick abandon (RULES.md rule 74): this script stops the run when two `note_build.py next` rounds in a row lower
 neither the failure count nor change the first failure, when neither `opencode run` nor the server's stream shows the model
 working for --idle seconds (RULES.md rule 73: 120), or past --budget seconds.
@@ -55,6 +60,14 @@ WRITE_BRIEF = ("Evernote write. Run `python3 {nb} write \"$NOTE_BUILD_WRITE\"` a
 # Server events that show the model or a tool at work. session.retry.scheduled is left out: a provider that keeps
 # failing would otherwise look alive.
 LIVE = re.compile(r"^session\.(?:reasoning|text|tool|step|shell|compaction)\.")
+
+
+def provider_chain(a) -> list[str]:
+    """The models to try, in order: --model given replaces the chain; otherwise PROVIDERS from --start with --variant."""
+    if getattr(a, "model", None):
+        return list(a.model)
+    providers = PROVIDERS[PROVIDERS.index(a.start):] if a.start in PROVIDERS else PROVIDERS
+    return [p.split("#")[0] + "#" + a.variant for p in providers]
 
 
 class Server:
@@ -409,8 +422,7 @@ class Run:
             message = WRITE_BRIEF.format(nb=Path(__file__).with_name("note_build.py"), d=Path(self.a.write).resolve())
         else:
             message = Path(self.a.brief).read_text(encoding="utf-8").strip()
-        providers = PROVIDERS[PROVIDERS.index(self.a.start):] if self.a.start in PROVIDERS else PROVIDERS
-        providers = [p.split("#")[0] + "#" + self.a.variant for p in providers]
+        providers = provider_chain(self.a)
         code, why = 6, ""
         try:
             for i, model in enumerate(providers):
@@ -551,6 +563,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--agent", default="socrates")
     ap.add_argument("--title", default="note build test")
     ap.add_argument("--start", default=PROVIDERS[0], help="first provider to try")
+    ap.add_argument("--model", action="append",
+                    help="an opencode model `provider/model#variant`, repeatable; any model opencode offers runs the "
+                         "build. Given, it replaces the DeepSeek providers in the order given and --start and "
+                         "--variant are ignored; the probe runs against the first one")
     ap.add_argument("--variant", default="high", choices=["low", "high", "max"],
                     help="DeepSeek's reasoning variant for every provider (opencode offers low, high and max; no setting "
                          "turns thinking off)")
