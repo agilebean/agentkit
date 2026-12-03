@@ -18,7 +18,9 @@ occurrence contains one of the case's `gloss_words`. A name that never appears
 is absent and counts on neither side.
 
 Output is a table per case (`name`, `glossed`, `appeared`, summed over the runs)
-and the line `glossed X of Y appearances`. `--save DIR` keeps every reply in
+and the line `glossed X of Y appearances`. A reply's terms in a non-Latin script
+are counted too, and the line `foreign terms outside parentheses A of B` follows
+the glossed line when there is one. `--save DIR` keeps every reply in
 `DIR/<case id>-<run number>.md`. The exit code is 2 when every run of every case
 raised.
 """
@@ -27,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -130,8 +133,73 @@ def read_case(case: dict, reply: str) -> dict[str, str | None]:
     return states
 
 
+# The scripts a reply may quote before its English gloss: Hangul syllables and
+# jamo, CJK ideographs, Hiragana, Katakana, Cyrillic, Arabic, Hebrew, Thai and
+# Devanagari, in their main and presentation blocks.
+FOREIGN_RANGES = (
+    (0x0400, 0x052F),   # Cyrillic, Cyrillic Supplement
+    (0x0590, 0x05FF),   # Hebrew
+    (0x0600, 0x06FF),   # Arabic
+    (0x0750, 0x077F),   # Arabic Supplement
+    (0x08A0, 0x08FF),   # Arabic Extended-A
+    (0x0900, 0x097F),   # Devanagari
+    (0x0E00, 0x0E7F),   # Thai
+    (0x1100, 0x11FF),   # Hangul Jamo
+    (0x3040, 0x309F),   # Hiragana
+    (0x30A0, 0x30FF),   # Katakana
+    (0x3130, 0x318F),   # Hangul Compatibility Jamo
+    (0x3400, 0x4DBF),   # CJK Unified Ideographs Extension A
+    (0x4E00, 0x9FFF),   # CJK Unified Ideographs
+    (0xA640, 0xA69F),   # Cyrillic Extended-B
+    (0xA960, 0xA97F),   # Hangul Jamo Extended-A
+    (0xAC00, 0xD7AF),   # Hangul Syllables, Jamo Extended-B
+    (0xF900, 0xFAFF),   # CJK Compatibility Ideographs
+    (0xFB1D, 0xFB4F),   # Hebrew Presentation Forms
+    (0xFB50, 0xFDFF),   # Arabic Presentation Forms-A
+    (0xFE70, 0xFEFF),   # Arabic Presentation Forms-B
+    (0xFF66, 0xFF9D),   # Halfwidth Katakana
+    (0xFFA0, 0xFFDC),   # Halfwidth Hangul
+    (0x20000, 0x2FA1F),  # CJK Unified Ideographs Extension B and later
+)
+_FOREIGN_CHAR = "[" + "".join(f"{chr(low)}-{chr(high)}" for low, high in FOREIGN_RANGES) + "]"
+# A single space or a middle dot joins two parts of one term, so '결혼 중개업' is one.
+FOREIGN_TERM = re.compile(f"{_FOREIGN_CHAR}+(?:[ ·]{_FOREIGN_CHAR}+)*")
+OPEN_PARENTHESES = "(（"
+CLOSE_PARENTHESES = ")）"
+
+
+def advance_depth(depth: int, text: str) -> int:
+    """The parenthesis depth after `text`, clamped at 0 at every character."""
+    for char in text:
+        if char in OPEN_PARENTHESES:
+            depth += 1
+        elif char in CLOSE_PARENTHESES and depth > 0:
+            depth -= 1
+    return depth
+
+
+def foreign_terms(reply: str) -> tuple[int, int]:
+    """Count the reply's foreign-script terms as (outside, inside) parentheses."""
+    outside = 0
+    inside = 0
+    depth = 0
+    for line in reply.splitlines():
+        if line.lstrip().startswith(">"):
+            continue
+        position = 0
+        for match in FOREIGN_TERM.finditer(line):
+            depth = advance_depth(depth, line[position:match.start()])
+            if depth > 0:
+                inside += 1
+            else:
+                outside += 1
+            position = match.end()
+        depth = advance_depth(depth, line[position:])
+    return outside, inside
+
+
 def print_case(case: dict, replies: list[str]) -> tuple[int, int]:
-    """Print the case's table and summary line; return (glossed, appearances)."""
+    """Print the case's table and summary lines; return (glossed, appearances)."""
     names = [entry["name"] for entry in case.get("names", [])]
     counts = {name: {"glossed": 0, "appeared": 0} for name in names}
     for reply in replies:
@@ -155,7 +223,19 @@ def print_case(case: dict, replies: list[str]) -> tuple[int, int]:
             f"{counts[name]['appeared']:>8}"
         )
     print(f"glossed {glossed_total} of {appeared_total} appearances")
+    foreign_outside = 0
+    foreign_inside = 0
+    for reply in replies:
+        outside, inside = foreign_terms(reply)
+        foreign_outside += outside
+        foreign_inside += inside
+    if foreign_outside + foreign_inside:
+        print(
+            f"foreign terms outside parentheses {foreign_outside} "
+            f"of {foreign_outside + foreign_inside}"
+        )
     return glossed_total, appeared_total
+
 
 
 def load_cases(path: Path) -> list[dict]:

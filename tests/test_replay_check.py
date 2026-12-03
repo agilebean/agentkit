@@ -213,3 +213,50 @@ def test_a_case_that_answers_keeps_the_exit_code_at_0_when_another_fails(
     monkeypatch.setattr(replay, "run_reply", sometimes_fails)
 
     assert run_cli(monkeypatch, tmp_path, case(), extra=["--runs", "2"]) == 0
+
+
+def test_a_foreign_term_inside_parentheses_is_glossed() -> None:
+    assert replay.foreign_terms("counseling (상담) comes first") == (0, 1)
+
+
+def test_a_foreign_term_before_its_english_is_outside_parentheses() -> None:
+    assert replay.foreign_terms("상담 (counseling) comes first") == (1, 0)
+
+
+def test_a_space_keeps_one_foreign_term_together() -> None:
+    assert replay.foreign_terms("결혼 중개업 and 피해구제") == (2, 0)
+
+
+def test_a_line_the_reader_must_say_aloud_is_skipped() -> None:
+    assert replay.foreign_terms("> 저는 선우입니다\nplain English") == (0, 0)
+
+
+def test_fullwidth_parentheses_count_as_parentheses() -> None:
+    assert replay.foreign_terms("（상담）") == (0, 1)
+
+
+def test_a_numbered_list_marker_does_not_close_a_parenthesis() -> None:
+    assert replay.foreign_terms("1) Counseling (상담) comes first.") == (0, 1)
+
+
+def test_a_list_marker_does_not_push_a_later_term_outside() -> None:
+    assert replay.foreign_terms("1) first\n2) 상담 (counseling)") == (1, 0)
+
+
+def test_the_foreign_line_counts_outside_and_total_terms(capsys) -> None:
+    replies = [
+        "상담 and 결혼 중개업 and 피해구제",
+        "counseling (상담)",
+    ]
+
+    replay.print_case(case(names=[]), replies)
+
+    out = capsys.readouterr().out
+    assert out.rstrip().endswith("foreign terms outside parentheses 3 of 4")
+
+
+def test_no_foreign_line_when_the_replies_hold_no_foreign_script(capsys) -> None:
+    replay.print_case(case(), ["Jongno-gu (the district office) wrote back."])
+
+    assert "foreign terms" not in capsys.readouterr().out
+
