@@ -993,6 +993,8 @@ follow-up then said how the finding was made and what the procedure reaches,
 and a failure analysis opened with the two-step frame and the one deduction
 that cleared the other step.
 
+Chaehan works on several tasks at once and reads a reply hours after asking, so every reply is read cold and says inside itself what it is about. Each place, office, agency, form, law, abbreviation and foreign word is said by what it is the first time it stands in a reply, even when an earlier reply explained it, and each pointer back and each agreement or disagreement names its content. Parentheses are the way to do it where the sentence reads better with the gloss beside the name. The test is to read the reply as someone who has forgotten the whole conversation and mark every word you could not explain, and each mark gets a few words. A statute number is no explanation, so the sentence says what the law does for Chaehan. The sentence "I agree with you" fails and "I agree the lab test is overkill" passes. DeepSeek met every part of this in failure 294: a district name used bare three turns after its first mention, an agreement without its subject, and statute numbers and legal terms in Korean with no gloss. The sentence above ("each term Chaehan has not used said by what it does") was read as holding for the first mention in the conversation, and Chaehan reads each reply as a first mention. Chaehan, 2026-12-03: "the llm should know that from the human user perspective", "the prompt is long ago and i work in parallel and delayed, so i have long forgotten what i prompted", "the answer needs to contain what it agrees with", and "can be put in parentheses if flow is more readable".
+
 **Every part of the question gets its own verdict, and a mechanism is not a
 verdict.** A yes/no question opens with the yes or the no, except one that
 asks whether the user's amount is enough, which opens with the norm (next
@@ -1042,7 +1044,7 @@ user needs a record line like any other fact.
 
 Neighbours: rule 244.
 
-Evidence: failures 118, 141, 262, 270 and 282, and the entry "Evidence for rule 21", in socrates `agent/failures.md`.
+Evidence: failures 118, 141, 262, 270, 282, 286 and 294, and the entry "Evidence for rule 21", in socrates `agent/failures.md`.
 
 ### 22. User-stated patterns are facts, not bias observations
 
