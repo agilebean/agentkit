@@ -99,6 +99,25 @@ def test_run_reply_joins_text_parts_and_skips_lines_that_are_not_json(monkeypatc
     assert command[10] == "a prompt"
 
 
+def test_run_reply_gives_the_child_its_cwd_as_pwd(monkeypatch) -> None:
+    seen: dict = {}
+
+    def fake_run(command, **kwargs):
+        seen["cwd"] = kwargs["cwd"]
+        seen["env"] = kwargs["env"]
+        return SimpleNamespace(
+            stdout='{"type":"text","part":{"type":"text","text":"ok"}}',
+            stderr="",
+            returncode=0,
+        )
+
+    monkeypatch.setattr(replay.subprocess, "run", fake_run)
+
+    replay.run_reply("a prompt", "socrates", "some/model#max", "/tmp/socrates")
+
+    assert seen["env"]["PWD"] == seen["cwd"] == "/tmp/socrates"
+
+
 def test_a_name_is_glossed_by_a_parenthesis_after_it() -> None:
     assert replay.is_glossed("Jongno-gu (the district office) wrote back.", "Jongno-gu", [])
 
