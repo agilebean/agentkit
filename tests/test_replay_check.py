@@ -1,0 +1,196 @@
+"""The replay check (scripts/replay_check.py): a saved follow-up replayed, its names counted.
+
+No test here calls opencode. The reply is replaced by `run_reply` of the test's
+own making, and the one test that reads the JSON-lines output stands in for the
+`subprocess.run` call, so the contract is the prompt, the parsing, the gloss
+rule, the summary line, the saved files and the exit code.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "replay_check.py"
+_spec = importlib.util.spec_from_file_location("replay_check", SCRIPT_PATH)
+assert _spec and _spec.loader
+replay = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(replay)
+
+
+def case(**overrides):
+    base = {
+        "id": "jongno",
+        "agent": "socrates",
+        "context": "The district office letter is about the parking permit.",
+        "followup": "What did Jongno-gu say about it?",
+        "names": [{"name": "Jongno-gu", "gloss_words": ["district office"]}],
+    }
+    base.update(overrides)
+    return base
+
+
+def write_cases(path: Path, *cases: dict) -> Path:
+    path.write_text(
+        "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in cases),
+        encoding="utf-8",
+    )
+    return path
+
+
+def replies_with(monkeypatch, *replies: str) -> list[str]:
+    """Replace the model call; the last reply repeats when the runs outnumber it."""
+    prompts: list[str] = []
+    queue = list(replies)
+
+    def fake(prompt: str, agent: str, model: str, cwd: str) -> str:
+        prompts.append(prompt)
+        return queue.pop(0) if len(queue) > 1 else queue[0]
+
+    monkeypatch.setattr(replay, "run_reply", fake)
+    return prompts
+
+
+def run_cli(monkeypatch, tmp_path: Path, *cases: dict, extra: list[str] | None = None) -> int:
+    path = write_cases(tmp_path / "cases.jsonl", *cases)
+    return replay.main([str(path), *(extra or [])])
+
+
+def test_the_prompt_holds_the_context_then_the_followup() -> None:
+    prompt = replay.build_prompt(case())
+    assert prompt == (
+        "Chaehan wrote earlier today:\n"
+        "The district office letter is about the parking permit.\n\n"
+        "Chaehan now writes, hours later:\n"
+        "What did Jongno-gu say about it?\n\n"
+        "Reply to Chaehan's new message. Call no tools; answer from this context."
+    )
+
+
+def test_run_reply_joins_text_parts_and_skips_lines_that_are_not_json(monkeypatch) -> None:
+    stdout = "\n".join([
+        '{"type":"step-start","part":{"type":"step-start"}}',
+        '{"type":"text","part":{"type":"text","text":"The "}}',
+        "this line is not JSON",
+        '{"type":"text","part":{"type":"text","text":"district office agreed."}}',
+    ])
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(list(command))
+        assert kwargs["cwd"] == "/tmp/socrates"
+        assert kwargs["stdin"] == subprocess.DEVNULL
+        return SimpleNamespace(stdout=stdout, stderr="", returncode=0)
+
+    monkeypatch.setattr(replay.subprocess, "run", fake_run)
+
+    reply = replay.run_reply("a prompt", "socrates", "some/model#max", "/tmp/socrates")
+
+    assert reply == "The district office agreed."
+    command = calls[0]
+    assert command[:5] == ["opencode", "run", "--standalone", "--auto", "--agent"]
+    assert command[5] == "socrates"
+    assert command[6:8] == ["-m", "some/model#max"]
+    assert command[8:10] == ["--format", "json"]
+    assert command[10] == "a prompt"
+
+
+def test_a_name_is_glossed_by_a_parenthesis_after_it() -> None:
+    assert replay.is_glossed("Jongno-gu (the district office) wrote back.", "Jongno-gu", [])
+
+
+def test_a_parenthesis_beyond_the_window_does_not_gloss() -> None:
+    reply = "Jongno-gu wrote back " + "x" * 141 + " (the district office)."
+    assert not replay.is_glossed(reply, "Jongno-gu", [])
+
+
+def test_a_name_is_glossed_by_a_gloss_word_in_its_own_sentence() -> None:
+    reply = "The Jongno-gu District Office wrote back today."
+    assert replay.is_glossed(reply, "Jongno-gu", ["district office"])
+
+
+def test_a_gloss_word_in_another_sentence_does_not_gloss() -> None:
+    reply = "Jongno-gu wrote back. The district office was slow."
+    assert not replay.is_glossed(reply, "Jongno-gu", ["district office"])
+
+
+def test_a_bare_name_is_counted_as_an_appearance_and_not_glossed() -> None:
+    states = replay.read_case(case(), "Jongno-gu wrote back today.")
+    assert states == {"Jongno-gu": "bare"}
+
+
+def test_an_absent_name_counts_on_neither_side() -> None:
+    states = replay.read_case(case(), "The district office wrote back today.")
+    assert states == {"Jongno-gu": "absent"}
+
+
+def test_the_summary_line_counts_glossed_appearances(monkeypatch, tmp_path, capsys) -> None:
+    monkeypatch.setattr(replay, "run_reply", lambda *args: "Jongno-gu (the office) agreed.")
+    two = case(
+        names=[
+            {"name": "Jongno-gu", "gloss_words": ["district office"]},
+            {"name": "Hannam-dong", "gloss_words": ["neighbourhood"]},
+        ]
+    )
+
+    exit_code = run_cli(monkeypatch, tmp_path, two, extra=["--runs", "2"])
+
+    out = capsys.readouterr().out
+    assert exit_code == 0
+    assert "name" in out and "glossed" in out and "appeared" in out
+    assert "Jongno-gu" in out
+    assert "glossed 2 of 2 appearances" in out
+
+
+def test_an_appearance_in_one_run_of_two_is_counted_once(monkeypatch, tmp_path, capsys) -> None:
+    replies_with(monkeypatch, "Jongno-gu wrote back.", "Nothing to report.")
+
+    run_cli(monkeypatch, tmp_path, case(), extra=["--runs", "2"])
+
+    assert "glossed 0 of 1 appearances" in capsys.readouterr().out
+
+
+def test_save_writes_one_file_per_case_and_run(monkeypatch, tmp_path) -> None:
+    replies_with(monkeypatch, "Jongno-gu first.", "Jongno-gu second.")
+    saved = tmp_path / "replies"
+
+    exit_code = run_cli(
+        monkeypatch, tmp_path, case(id="jongno"), extra=["--runs", "2", "--save", str(saved)]
+    )
+
+    assert exit_code == 0
+    assert (saved / "jongno-1.md").read_text(encoding="utf-8") == "Jongno-gu first."
+    assert (saved / "jongno-2.md").read_text(encoding="utf-8") == "Jongno-gu second."
+
+
+def test_exit_2_when_every_run_of_every_case_fails(monkeypatch, tmp_path, capsys) -> None:
+    def always_fails(*args) -> str:
+        raise RuntimeError("opencode is not installed")
+
+    monkeypatch.setattr(replay, "run_reply", always_fails)
+
+    exit_code = run_cli(monkeypatch, tmp_path, case(), case(id="second"), extra=["--runs", "2"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "opencode is not installed" in captured.err
+
+
+def test_a_case_that_answers_keeps_the_exit_code_at_0_when_another_fails(
+    monkeypatch, tmp_path
+) -> None:
+    calls = {"count": 0}
+
+    def sometimes_fails(*args) -> str:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("one bad run")
+        return "Jongno-gu (the office) agreed."
+
+    monkeypatch.setattr(replay, "run_reply", sometimes_fails)
+
+    assert run_cli(monkeypatch, tmp_path, case(), extra=["--runs", "2"]) == 0
