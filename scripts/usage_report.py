@@ -19,7 +19,7 @@ from pathlib import Path
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = Path.home() / ".local/share/opencode/opencode.db"
-DEFAULT_PLAN = ROOT / "docs" / "deepseek delegation plan.md"
+DEFAULT_PLAN = ROOT / "docs" / "plans" / "2026-11-20 deepseek delegation plan.md"
 PROTOTYPES = Path.home() / "Software" / "Prototypes"
 SOFTWARE = Path.home() / "Software"
 

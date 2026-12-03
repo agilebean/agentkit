@@ -196,8 +196,8 @@ def test_excluded_folders_large_files_and_binary_files_are_not_scanned(tmp_path:
 def test_a_basename_inside_a_pointer_span_is_not_reported_again(tmp_path: Path, capsys) -> None:
     # "steps.md" starts after a space in the longer path, so it is also a bare-name match;
     # it sits inside that pointer's span and must not be reported a second time.
-    old = "socrates/docs/2026-05-16 next steps.md"
-    new = "socrates/agent/records/2026-05-16 next steps.md"
+    old = "socrates/notes/2026-05-16 next steps.md"
+    new = "socrates/archive/2026-05-16 next steps.md"
     home, manifest = build(
         tmp_path,
         [f"{old}\t{new}", "socrates/docs/steps.md\tsocrates/notes/steps.md"],

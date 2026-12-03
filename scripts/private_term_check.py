@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 DEFAULT = os.path.expanduser(
-    "~/Software/Prototypes/socrates/docs/human quality/data/history replacements.txt")
+    "~/Software/Prototypes/socrates/agent/quality/data/history replacements.txt")
 
 
 def patterns(path: str) -> list[tuple[int, re.Pattern[str]]]:

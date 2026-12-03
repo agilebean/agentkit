@@ -1,8 +1,8 @@
 # DD-09 monthly usage report, run as a test-first delivery
 
-Task DD-09 of the [DeepSeek delegation plan](<deepseek delegation plan.md>): one table a month of DeepSeek's runs and cost by repository and kind, the commits co-authored by Claude by repository, and the share of the board's tasks DeepSeek finished, made by a script that reads opencode's database without writing to it. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
+Task DD-09 of the [DeepSeek delegation plan](<../plans/2026-11-20 deepseek delegation plan.md>): one table a month of DeepSeek's runs and cost by repository and kind, the commits co-authored by Claude by repository, and the share of the board's tasks DeepSeek finished, made by a script that reads opencode's database without writing to it. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
 
-Board: `docs/deepseek delegation plan.md`, task DD-09. Report: `docs/2026-11-21 dd-09 usage report report.md`. The month's table names Chaehan's costs and working folders, so it goes to socrates: `~/Software/Prototypes/socrates/docs/2026-11 deepseek usage.md`.
+Board: `docs/plans/2026-11-20 deepseek delegation plan.md`, task DD-09. Report: `docs/reports/2026-11-21 dd-09 usage report report.md`. The month's table names Chaehan's costs and working folders, so it goes to socrates: `~/Software/Prototypes/socrates/docs/2026-11 deepseek usage.md`.
 
 State: stopped at T2.1 on 2026-11-21. T1.1 and T1.2 pass (`scripts/usage_report.py` and its test are committed as `ca82a5d`). The database at the named path holds 400 sessions and none from 2026-11-12 to 2026-11-14, so the plan's window counts 225 socrates runs against the 542 measured when this runbook was written, and November counts 110 runs against 595.
 Resume: run the *Resume checks* below and continue at the first test whose row in the *Test log* is not `pass`.
@@ -26,7 +26,7 @@ Resume: run the *Resume checks* below and continue at the first test whose row i
 | Repositories | `~/Software/Prototypes/` agentkit, email-digest, evernote-replacement, invoice-admin, local-chat, markitdown, socrates, swim; `~/Software/` machinelearningtools, virtualfriend |
 | Month | a calendar month in Korean time (UTC+9); `--until` cuts it earlier |
 | Commits co-authored by Claude | `git log -i --grep "Co-Authored-By: Claude"` in the window |
-| The board's share | the rows of the status board in `docs/deepseek delegation plan.md` whose Runs on names DeepSeek, and among them those whose Status starts with `done` |
+| The board's share | the rows of the status board in `docs/plans/2026-11-20 deepseek delegation plan.md` whose Runs on names DeepSeek, and among them those whose Status starts with `done` |
 | The plan's window | 2026-10-01 00:00 to 2026-11-20 23:08:25 Korean time, when the plan was committed. Measured in it on 2026-11-21: 542 DeepSeek runs in socrates, 45 in the other repositories, $56.72 of DeepSeek cost in October; 47 commits in swim, 23 in email-digest, invoice-admin and local-chat together, 8 in virtualfriend. The plan's 602 runs, 127 probes and $8.17 for November came from a query that was not saved, and today's count of the same window gives 595, 128 and $7.77. |
 
 ## Story 1: the script, test first
@@ -53,7 +53,7 @@ Resume: run the *Resume checks* below and continue at the first test whose row i
 ## Story 4: commits and the report
 
 - [ ] T4.1 Given Stories 1 to 3, when agentkit commits the script and its test (`DD-09: usage_report.py, the month's DeepSeek runs, commits and board share`) and socrates commits the month's table (`DD-09: DeepSeek usage of 2026-11`), each pushed, then agentkit's workflow run for its commit shows `success` (waited for in the foreground).
-- [ ] T4.2 Given T4.1, when the report is written in the form of the runbook skill, then `python3 scripts/report_check.py "docs/2026-11-21 dd-09 usage report report.md"` prints `report_check: PASS`, and its open items name the monthly schedule, which only Chaehan can set up.
+- [ ] T4.2 Given T4.1, when the report is written in the form of the runbook skill, then `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-09 usage report report.md"` prints `report_check: PASS`, and its open items name the monthly schedule, which only Chaehan can set up.
 
 ## When to stop
 

@@ -1,10 +1,10 @@
 # DD-07 dependency and security upkeep, run as a test-first delivery
 
-Task DD-07 of the [DeepSeek delegation plan](<deepseek delegation plan.md>): every dependency that a known advisory names is upgraded to its fixed version in the environment of agentkit, email-digest, invoice-admin and local-chat, with their tests green. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
+Task DD-07 of the [DeepSeek delegation plan](<../plans/2026-11-20 deepseek delegation plan.md>): every dependency that a known advisory names is upgraded to its fixed version in the environment of agentkit, email-digest, invoice-admin and local-chat, with their tests green. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
 
-Board: `docs/deepseek delegation plan.md`, task DD-07. Report: `docs/2026-11-21 dd-07 dependency upkeep report.md`.
+Board: `docs/plans/2026-11-20 deepseek delegation plan.md`, task DD-07. Report: `docs/reports/2026-11-21 dd-07 dependency upkeep report.md`.
 
-State: done 2026-11-21, DeepSeek V4.1 Flash; the report is `docs/2026-11-21 dd-07 dependency upkeep report.md`.
+State: done 2026-11-21, DeepSeek V4.1 Flash; the report is `docs/reports/2026-11-21 dd-07 dependency upkeep report.md`.
 Resume: run the *Resume checks* below and continue at the first test whose row in the *Test log* is not `pass`.
 
 ## Delivery rules
@@ -70,7 +70,7 @@ Direct dependencies with an advisory, whose floors the repositories raise in T6.
 
 - [ ] T6.1 Given T2 and T3 green, when email-digest's `pyproject.toml` and `environment.yml` read `sentence-transformers>=5.6.0` and invoice-admin's `pyproject.toml` reads `pypdf>=6.21.4` (or the target the audit gave, if higher), then each repository's tests stay green, and a commit per repository, `DD-07: <package> floor at its fixed version`, is pushed to its `main`.
 - [ ] T6.2 Given T6.1, when the workflow of each pushed repository finishes (`gh run list -R agilebean/<repo> --limit 1 --json conclusion,headSha,databaseId`, waited for in the foreground), then each shows `success` for the pushed commit, or the report names the failure as an open item.
-- [ ] T6.3 Given all stories, when the report is written in the form of the runbook skill, then `python3 scripts/report_check.py "docs/2026-11-21 dd-07 dependency upkeep report.md"` prints `report_check: PASS`. The table of changes has one row per environment with its advisory counts before and after, and one row per floor; each advisory left open with a released fix is an open item with its failing test.
+- [ ] T6.3 Given all stories, when the report is written in the form of the runbook skill, then `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-07 dependency upkeep report.md"` prints `report_check: PASS`. The table of changes has one row per environment with its advisory counts before and after, and one row per floor; each advisory left open with a released fix is an open item with its failing test.
 
 ## When to stop
 
@@ -84,7 +84,7 @@ Direct dependencies with an advisory, whose floors the repositories raise in T6.
 |---|---|---|
 | `ls /private/tmp/dd07/*-before.txt /private/tmp/dd07/*-after.json` | the files that exist | Story 0 and the stories with an `-after.json` are done |
 | `git -C ~/Software/Prototypes/<repo> log --oneline -3 --grep DD-07` | a floor commit | T6.1 done for that repository |
-| `ls "docs/2026-11-21 dd-07 dependency upkeep report.md"` | the file exists | T6.3 begun |
+| `ls "docs/reports/2026-11-21 dd-07 dependency upkeep report.md"` | the file exists | T6.3 begun |
 
 ## Test log
 
@@ -103,4 +103,4 @@ Direct dependencies with an advisory, whose floors the repositories raise in T6.
 | T1.3 | 2026-11-21 | pass | `pip-audit --path $SP` into `socrates-after.json` reads `No known vulnerabilities found` |
 | T6.1 | 2026-11-21 | pass | `76724d4` and `528db65` pushed to `main`, suites printed `315 passed` and `225 passed, 5 skipped` |
 | T6.2 | 2026-11-21 | pass | `gh run list -R agilebean/email-digest --limit 1` reads `success` on `76724d4`, invoice-admin on `528db65` |
-| T6.3 | 2026-11-21 | pass | `python3 scripts/report_check.py "docs/2026-11-21 dd-07 dependency upkeep report.md"` printed `report_check: PASS` |
+| T6.3 | 2026-11-21 | pass | `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-07 dependency upkeep report.md"` printed `report_check: PASS` |

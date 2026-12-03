@@ -1,8 +1,8 @@
 # DD-08 uncommitted work and stale worktree sweep, run as a test-first delivery
 
-Task DD-08 of the [DeepSeek delegation plan](<deepseek delegation plan.md>): one table of uncommitted files, unpushed commits and worktrees older than 7 days across Chaehan's repositories, made by a script that deletes nothing. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
+Task DD-08 of the [DeepSeek delegation plan](<../plans/2026-11-20 deepseek delegation plan.md>): one table of uncommitted files, unpushed commits and worktrees older than 7 days across Chaehan's repositories, made by a script that deletes nothing. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
 
-Board: `docs/deepseek delegation plan.md`, task DD-08. Report: `docs/2026-11-21 dd-08 repository sweep report.md`. The sweep table itself names private branches and files, so it goes to socrates: `~/Software/Prototypes/socrates/docs/2026-11-21 repository sweep.md`.
+Board: `docs/plans/2026-11-20 deepseek delegation plan.md`, task DD-08. Report: `docs/reports/2026-11-21 dd-08 repository sweep report.md`. The sweep table itself names private branches and files, so it goes to socrates: `~/Software/Prototypes/socrates/agent/records/2026-11-21 repository sweep.md`.
 
 State: done 2026-11-21, DeepSeek V4.1 Flash ran it to the end, 6 of 6 acceptance tests pass.
 Resume: run the *Resume checks* below and continue at the first test whose row in the *Test log* is not `pass`.
@@ -39,13 +39,13 @@ Resume: run the *Resume checks* below and continue at the first test whose row i
 
 ## Story 2: the first sweep
 
-- [ ] T2.1 Given T1.2, when the script runs over the ten repositories of the table above with `--out "$HOME/Software/Prototypes/socrates/docs/2026-11-21 repository sweep.md"`, then the file holds one row per line of `git -C <repo> worktree list` summed over the ten repositories, and every worktree under `socrates/.claude/worktrees/` has a row with its branch, age and state.
+- [ ] T2.1 Given T1.2, when the script runs over the ten repositories of the table above with `--out "$HOME/Software/Prototypes/socrates/agent/records/2026-11-21 repository sweep.md"`, then the file holds one row per line of `git -C <repo> worktree list` summed over the ten repositories, and every worktree under `socrates/.claude/worktrees/` has a row with its branch, age and state.
 - [ ] T2.2 Given T2.1, when `git -C <repo> worktree list` and `git -C <repo> status --porcelain | wc -l` are run by hand for socrates, then they agree with its rows.
 
 ## Story 3: commits and the report
 
 - [ ] T3.1 Given Stories 1 and 2, when agentkit commits the script and its test (`DD-08: repo_sweep.py, a read-only table of uncommitted work and stale worktrees`) and socrates commits the sweep table (`DD-08: the repository sweep of 2026-11-21`), each pushed, then agentkit's workflow run for its commit shows `success` (waited for in the foreground).
-- [ ] T3.2 Given T3.1, when the report is written in the form of the runbook skill, then `python3 scripts/report_check.py "docs/2026-11-21 dd-08 repository sweep report.md"` prints `report_check: PASS`. The table of changes has a row for the script, one for the sweep with its counts (repositories, worktrees, stale, uncommitted, unpushed), and the open items name the weekly schedule, which only Chaehan can set up.
+- [ ] T3.2 Given T3.1, when the report is written in the form of the runbook skill, then `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-08 repository sweep report.md"` prints `report_check: PASS`. The table of changes has a row for the script, one for the sweep with its counts (repositories, worktrees, stale, uncommitted, unpushed), and the open items name the weekly schedule, which only Chaehan can set up.
 
 ## When to stop
 
@@ -57,7 +57,7 @@ Resume: run the *Resume checks* below and continue at the first test whose row i
 | Check | Reads | Means |
 |---|---|---|
 | `ls scripts/repo_sweep.py tests/test_repo_sweep.py` | the files that exist | Story 1 begun |
-| `ls "$HOME/Software/Prototypes/socrates/docs/2026-11-21 repository sweep.md"` | the file exists | T2.1 begun |
+| `ls "$HOME/Software/Prototypes/socrates/agent/records/2026-11-21 repository sweep.md"` | the file exists | T2.1 begun |
 | `git log --oneline -3 --grep DD-08` | the script's commit | T3.1 begun |
 
 ## Test log
@@ -69,4 +69,4 @@ Resume: run the *Resume checks* below and continue at the first test whose row i
 | T2.1 | 2026-11-21 | pass | the sweep file holds `15` worktree rows against `15` lines of `git worktree list` over 10 repositories, 5 rows of socrates worktrees |
 | T2.2 | 2026-11-21 | pass | `git -C socrates worktree list` printed 6 lines and `git -C socrates status --porcelain \| wc -l` printed `0`, its 6 rows agree |
 | T3.1 | 2026-11-21 | pass | `gh run view 44861734494` reads `conclusion success` for `49d3946` with `551 passed, 43 skipped`, agentkit and socrates pushed |
-| T3.2 | 2026-11-21 | pass | `python3 scripts/report_check.py "docs/2026-11-21 dd-08 repository sweep report.md"` printed `report_check: PASS` |
+| T3.2 | 2026-11-21 | pass | `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-08 repository sweep report.md"` printed `report_check: PASS` |

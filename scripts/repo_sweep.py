@@ -2,7 +2,7 @@
 """One Markdown table of uncommitted files, unpushed commits and stale worktrees per repository.
 
     python3 scripts/repo_sweep.py ~/Software/Prototypes/agentkit ~/Software/Prototypes/socrates \\
-        --out "$HOME/Software/Prototypes/socrates/docs/2026-11-21 repository sweep.md" --days 7
+        --out "$HOME/Software/Prototypes/socrates/agent/records/2026-11-21 repository sweep.md" --days 7
 
 One row per worktree, written under one line that names the date and the number of repositories:
 

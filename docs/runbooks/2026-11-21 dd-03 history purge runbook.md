@@ -1,15 +1,15 @@
 # DD-03 history purge, run as a test-first delivery
 
-Task DD-03 of the [DeepSeek delegation plan](<deepseek delegation plan.md>), its history part: no commit of agentkit, old or new, holds the files moved to socrates on 2026-11-20 or a term of the private replacement list. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
+Task DD-03 of the [DeepSeek delegation plan](<../plans/2026-11-20 deepseek delegation plan.md>), its history part: no commit of agentkit, old or new, holds the files moved to socrates on 2026-11-20 or a term of the private replacement list. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
 
-Board: `docs/deepseek delegation plan.md`, task DD-19. Report: `docs/2026-11-21 dd-03 history purge report.md`.
+Board: `docs/plans/2026-11-20 deepseek delegation plan.md`, task DD-19. Report: `docs/reports/2026-11-21 dd-03 history purge report.md`.
 
 State: done, 2026-11-21, DeepSeek V4.1 Flash: 17 of 17 acceptance tests pass; the history holds none of the 12 moved paths and 0 hits of the list, main is `432a82a` at 625 commits. Chaehan gave the go on 2026-11-21 ("Yes, run it"), recorded in the DD-19 row of the board.
 Resume: run the *Resume checks* below and continue at the first test whose row in the *Test log* is not `pass`.
 
 ## Delivery rules
 
-- The replacement list is private and stays in socrates: `$HQ/history replacements.txt`, where `HQ="$HOME/Software/Prototypes/socrates/docs/human quality/data"`. Never copy it, quote it or name one of its terms in agentkit, in a commit message or in the report. The report counts hits; it never shows them.
+- The replacement list is private and stays in socrates: `$HQ/history replacements.txt`, where `HQ="$HOME/Software/Prototypes/socrates/agent/quality/data"`. Never copy it, quote it or name one of its terms in agentkit, in a commit message or in the report. The report counts hits; it never shows them.
 - `AK="$HOME/Software/Prototypes/agentkit"` is the checkout other sessions share. In it you change only the files Story 1 names, this runbook's *State* line and *Test log*, the DD-19 row of the board (the claim only) and the report. Stage each file by its name.
 - The rewrite of Story 2 happens in a fresh mirror clone under `$TMPDIR/dd03/`, never in `$AK`.
 - A push that rewrites history uses `--force-with-lease` with the old SHA of each ref, as rule 193 allows. A bare `--force` is never used.
@@ -96,7 +96,7 @@ T4.2 Then `git -C "$AK" log --oneline -- "docs/2026-11-17 wording build/"` print
 
 T5.1 Given the old `main` SHA, when you run `curl -s -o /dev/null -w '%{http_code}' https://github.com/agilebean/agentkit/commit/$OLD_MAIN`, then write the code in the *Test log*. A 200 means GitHub still serves the old commit by its SHA until it collects it; that goes into the table of open items for Chaehan (GitHub Support can purge cached views, and making the repository private closes them at once).
 
-T5.2 Write the report in the form of the runbook skill. The table of changes holds the commit counts before and after, the hits before and after (counts only), the SHAs of `main` before and after, the workflow results, the backup path and the shared checkout's status. The table of open items holds T5.1's result and any file T1.3 stopped at. Then `python3 scripts/report_check.py "docs/2026-11-21 dd-03 history purge report.md"` prints `report_check: PASS`.
+T5.2 Write the report in the form of the runbook skill. The table of changes holds the commit counts before and after, the hits before and after (counts only), the SHAs of `main` before and after, the workflow results, the backup path and the shared checkout's status. The table of open items holds T5.1's result and any file T1.3 stopped at. Then `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-03 history purge report.md"` prints `report_check: PASS`.
 
 ## When to stop
 
@@ -131,4 +131,4 @@ T5.2 Write the report in the form of the runbook skill. The table of changes hol
 | T4.1 | 2026-11-21 | pass | `status.before` and `status.after` differ by 0 lines, HEAD is `432a82a` |
 | T4.2 | 2026-11-21 | pass | `git log --oneline -- "docs/2026-11-17 wording build/"` printed 0 lines |
 | T5.1 | 2026-11-21 | pass | `curl -s -o /dev/null -w '%{http_code}' https://github.com/agilebean/agentkit/commit/c6e9a70` printed `503` |
-| T5.2 | 2026-11-21 | pass | `python3 scripts/report_check.py "docs/2026-11-21 dd-03 history purge report.md"` printed `report_check: PASS` |
+| T5.2 | 2026-11-21 | pass | `python3 scripts/report_check.py "docs/reports/2026-11-21 dd-03 history purge report.md"` printed `report_check: PASS` |

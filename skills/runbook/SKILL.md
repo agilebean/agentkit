@@ -9,7 +9,7 @@ A runbook is a task written before the work by a frontier model (Claude Opus 5.5
 what exists today, the acceptance tests in Given/When/Then form, when to stop, how to resume, the files you may
 change and the path of the report. You run it as written. The tests decide whether the work is done, and the
 report is the only text of your run that Chaehan reads; `report_check.py` refuses it unless it has the form
-below. The model runbook is `docs/2026-11-18 vm migration us-south1.md` in agentkit.
+below. The model runbook is `docs/runbooks/2026-11-18 vm migration runbook.md` in agentkit.
 
 ## Steps
 

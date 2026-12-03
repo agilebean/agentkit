@@ -1,8 +1,8 @@
 # DD-02 agentkit tests on every push, run as a test-first delivery
 
-Task DD-02 of the [DeepSeek delegation plan](<deepseek delegation plan.md>): every push to agentkit runs its test suite on GitHub's runners, and the one red test passes again. Written 2026-11-20 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
+Task DD-02 of the [DeepSeek delegation plan](<../plans/2026-11-20 deepseek delegation plan.md>): every push to agentkit runs its test suite on GitHub's runners, and the one red test passes again. Written 2026-11-20 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
 
-Board: `docs/deepseek delegation plan.md`, task DD-02. Report: `docs/2026-11-20 dd-02 tests on every push report.md`.
+Board: `docs/plans/2026-11-20 deepseek delegation plan.md`, task DD-02. Report: `docs/reports/2026-11-20 dd-02 tests on every push report.md`.
 
 State: done on 2026-11-20. T1.1 to T5.3 pass; `main` is green on `e290af9` in run `44757340752`, the probe run `44757514076` failed on `test_red_probe`, and the probe branch is deleted.
 Resume: run the *Resume checks* below and continue at the first test whose row in the *Test log* is not `pass`.
@@ -164,7 +164,7 @@ test_a_section_edited_since_or_holding_an_image_is_refused
 
 ## Story 6: the report
 
-- [ ] T6.1 Given Stories 1 to 5, when the report is written to `docs/2026-11-20 dd-02 tests on every push report.md` in the form of the runbook skill, then `python3 scripts/report_check.py "docs/2026-11-20 dd-02 tests on every push report.md"` prints `report_check: PASS`. The table of changes has a row for the red test, the 14 skips, the port marker, the workflow run on `main` with its `databaseId`, and the probe run with its `databaseId`.
+- [ ] T6.1 Given Stories 1 to 5, when the report is written to `docs/reports/2026-11-20 dd-02 tests on every push report.md` in the form of the runbook skill, then `python3 scripts/report_check.py "docs/reports/2026-11-20 dd-02 tests on every push report.md"` prints `report_check: PASS`. The table of changes has a row for the red test, the 14 skips, the port marker, the workflow run on `main` with its `databaseId`, and the probe run with its `databaseId`.
 
 ## When to stop
 
@@ -181,7 +181,7 @@ test_a_section_edited_since_or_holding_an_image_is_refused
 | `ls .github/workflows/tests.yml` | the file exists | T4.1 done |
 | `gh run list --workflow tests.yml --limit 5` | a success on `main` / a failure on `dd-02-red-probe` | T5.1 / T5.2 done |
 | `git ls-remote origin dd-02-red-probe` | empty after T5.2 passed | T5.3 done |
-| `ls "docs/2026-11-20 dd-02 tests on every push report.md"` | the file exists | Story 6 begun |
+| `ls "docs/reports/2026-11-20 dd-02 tests on every push report.md"` | the file exists | Story 6 begun |
 
 ## Test log
 
@@ -199,4 +199,4 @@ test_a_section_edited_since_or_holding_an_image_is_refused
 | T5.1 | 2026-11-20 | pass | `gh run list --workflow tests.yml --branch main --limit 1 --json conclusion,headSha,databaseId` showed `"conclusion":"success"` with `headSha` `e290af9` equal to `git rev-parse HEAD`, run `44757340752` |
 | T5.2 | 2026-11-20 | pass | `gh run view 44757514076 --log-failed` named `test_red_probe` and printed `1 failed, 525 passed, 43 skipped` |
 | T5.3 | 2026-11-20 | pass | `git ls-remote origin dd-02-red-probe` and `git branch --list dd-02-red-probe` printed nothing, and `git log origin/main --oneline` held `0` red probe commits |
-| T6.1 | 2026-11-20 | pass | `python3 scripts/report_check.py "docs/2026-11-20 dd-02 tests on every push report.md"` printed `report_check: PASS` |
+| T6.1 | 2026-11-20 | pass | `python3 scripts/report_check.py "docs/reports/2026-11-20 dd-02 tests on every push report.md"` printed `report_check: PASS` |

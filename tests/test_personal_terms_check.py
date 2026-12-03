@@ -162,5 +162,5 @@ def test_the_default_list_is_the_one_in_socrates():
     spec.loader.exec_module(module)
 
     assert str(module.SOCRATES_TERMS).endswith(
-        "Software/Prototypes/socrates/docs/agentkit personal terms.txt"
+        "Software/Prototypes/socrates/agent/guards/agentkit personal terms.txt"
     )

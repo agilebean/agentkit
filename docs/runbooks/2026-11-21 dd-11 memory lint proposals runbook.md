@@ -1,8 +1,8 @@
 # DD-11 memory lint backlog as proposed fixes, run as a test-first delivery
 
-Task DD-11 of the [DeepSeek delegation plan](<deepseek delegation plan.md>): every line of socrates' memory that `memory_lint.py` flags gets a proposed fix in one table per file, and a script checks that no proposal changes a fact. Proposals only: nothing in `memory/` changes until Chaehan approves a file. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
+Task DD-11 of the [DeepSeek delegation plan](<../plans/2026-11-20 deepseek delegation plan.md>): every line of socrates' memory that `memory_lint.py` flags gets a proposed fix in one table per file, and a script checks that no proposal changes a fact. Proposals only: nothing in `memory/` changes until Chaehan approves a file. Written 2026-11-21 by Claude Opus 5.5; DeepSeek V4.1 Flash runs it in opencode under the runbook skill (`skills/runbook/SKILL.md`).
 
-Board: `docs/deepseek delegation plan.md`, task DD-11. Report: `docs/2026-11-21 dd-11 memory lint proposals report.md`. The proposals quote memory, so they go to socrates: `~/Software/Prototypes/socrates/docs/2026-11-21 memory lint proposals.md`.
+Board: `docs/plans/2026-11-20 deepseek delegation plan.md`, task DD-11. Report: `docs/2026-11-21 dd-11 memory lint proposals report.md`. The proposals quote memory, so they go to socrates: `~/Software/Prototypes/socrates/docs/2026-11-21 memory lint proposals.md`.
 
 State: closed, 2026-11-23, on Chaehan's word (the board's log entry of that day).
 Resume: run the *Resume checks* below and continue at the first test whose row in the *Test log* is not `pass`.
