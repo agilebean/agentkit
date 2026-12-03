@@ -260,3 +260,135 @@ def test_no_foreign_line_when_the_replies_hold_no_foreign_script(capsys) -> None
 
     assert "foreign terms" not in capsys.readouterr().out
 
+
+def history_case(**overrides):
+    base = {
+        "id": "history",
+        "agent": "socrates",
+        "followup": "And now?",
+        "history": [
+            {"role": "user", "text": "First message."},
+            {"role": "assistant", "text": "First answer."},
+        ],
+        "names": [],
+    }
+    base.update(overrides)
+    return base
+
+
+def test_parse_model_splits_provider_model_and_variant() -> None:
+    assert replay.parse_model("deepseek/deepseek-flash#max") == (
+        "deepseek", "deepseek-flash", "max"
+    )
+    assert replay.parse_model("anthropic/claude-x") == ("anthropic", "claude-x", "")
+
+
+def test_session_export_carries_history_as_messages() -> None:
+    exported = replay.session_export(
+        history_case(history=[
+            {"role": "user", "text": "The first question."},
+            {"role": "assistant", "text": "The first answer."},
+        ]),
+        "/tmp/replay",
+        "deepseek/deepseek-flash#max",
+        1000,
+    )
+
+    messages = exported["messages"]
+    assert len(messages) == 2
+    assert [message["type"] for message in messages] == ["user", "assistant"]
+    assert messages[1]["content"][0]["text"] == "The first answer."
+    assert exported["info"]["location"]["directory"] == "/tmp/replay"
+    assert messages[0]["time"]["created"] == 1000
+    assert messages[1]["time"]["created"] - messages[0]["time"]["created"] == 1000
+    assert exported["info"]["model"] == {
+        "id": "deepseek-flash", "providerID": "deepseek", "variant": "max"
+    }
+
+
+def test_run_history_reply_imports_then_forks_with_the_followup(monkeypatch, tmp_path) -> None:
+    data_dir = tmp_path / "data"
+    calls: list[dict] = []
+    imported: dict = {}
+
+    def fake_run(command, **kwargs):
+        calls.append({"command": list(command), "env": kwargs["env"], "cwd": kwargs["cwd"]})
+        if command[1] == "session":
+            imported.update(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
+            return SimpleNamespace(stdout="", stderr="", returncode=0)
+        return SimpleNamespace(
+            stdout='{"type":"text","part":{"type":"text","text":"The answer."}}',
+            stderr="",
+            returncode=0,
+        )
+
+    monkeypatch.setattr(replay.subprocess, "run", fake_run)
+
+    reply = replay.run_history_reply(
+        history_case(), "deepseek/deepseek-flash#max", str(tmp_path), data_dir, None, False
+    )
+
+    assert reply == "The answer."
+    assert len(calls) == 2
+    assert calls[0]["command"][:5] == [
+        "opencode", "session", "import", "--standalone", "--directory"
+    ]
+    second = calls[1]["command"]
+    assert second[second.index("--session") + 1] == imported["info"]["id"]
+    assert "--fork" in second
+    assert second[-1] == "And now?"
+    for call in calls:
+        assert call["env"]["XDG_DATA_HOME"] == str(data_dir)
+        assert call["env"]["XDG_STATE_HOME"] == str(data_dir / "state")
+
+
+def test_run_history_reply_rollout_sends_user_turns_then_the_followup(monkeypatch, tmp_path) -> None:
+    case_with_turns = history_case(history=[
+        {"role": "user", "text": "first user turn"},
+        {"role": "user", "text": "second user turn"},
+        {"role": "assistant", "text": "an assistant turn that is never sent"},
+    ])
+    commands: list[list[str]] = []
+    outputs = iter(["one", "two", "three"])
+
+    def fake_run(command, **kwargs):
+        commands.append(list(command))
+        return SimpleNamespace(
+            stdout=json.dumps({
+                "type": "text", "part": {"type": "text", "text": next(outputs)}
+            }),
+            stderr="",
+            returncode=0,
+        )
+
+    monkeypatch.setattr(replay.subprocess, "run", fake_run)
+
+    reply = replay.run_history_reply(
+        case_with_turns, "some/model", str(tmp_path), None, None, True
+    )
+
+    assert reply == "three"
+    assert len(commands) == 3
+    assert all("--fork" not in command for command in commands)
+    assert [command[-1] for command in commands] == [
+        "first user turn", "second user turn", "And now?"
+    ]
+
+
+def test_only_runs_the_named_case(monkeypatch, tmp_path, capsys) -> None:
+    prompts = replies_with(monkeypatch, "Jongno-gu wrote back.")
+
+    run_cli(
+        monkeypatch,
+        tmp_path,
+        case(id="first"),
+        case(id="second", followup="What about the other letter?"),
+        extra=["--runs", "1", "--only", "second"],
+    )
+
+    out = capsys.readouterr().out
+    assert len(prompts) == 1
+    assert "case second" in out
+    assert "case first" not in out
+
+
