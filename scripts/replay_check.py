@@ -9,6 +9,14 @@ A case is one JSON object per line of the JSONL file:
   {"id": "jongno", "agent": "socrates", "context": "...", "followup": "...",
    "names": [{"name": "Jongno-gu", "gloss_words": ["district office"]}]}
 
+A case may carry `history` instead of `context`: a list of
+{"role": "user" | "assistant", "text": "..."} turns, oldest first, starting with
+a user turn and ending with an assistant turn. It is imported as a real session
+and the follow-up is sent with `--fork`; `--rollout` sends the history's user
+turns and the follow-up one by one through one session instead. `--data-dir`
+and `--config-dir` give every child its own database and config, `--parallel`
+runs up to N replies at once, and `--only` limits the run to the named ids.
+
 For each case and each run the model is asked to answer `followup` from `context`
 alone, through `opencode run --standalone --auto --agent <agent> -m <model>
 --format json`. A name counts as appearing when it occurs in the reply,
@@ -29,9 +37,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import re
+import string
 import subprocess
 import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#max"
@@ -53,6 +66,39 @@ def build_prompt(case: dict) -> str:
     )
 
 
+def join_text(stdout: str) -> str:
+    """Join the text parts of opencode's JSON-lines output."""
+    parts: list[str] = []
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        part = event.get("part") if isinstance(event, dict) else None
+        if isinstance(part, dict) and part.get("type") == "text":
+            text = part.get("text")
+            if isinstance(text, str):
+                parts.append(text)
+    return "".join(parts)
+
+
+def child_env(
+    cwd: str | os.PathLike,
+    data_dir: str | os.PathLike | None = None,
+    config_dir: str | os.PathLike | None = None,
+) -> dict[str, str]:
+    """The environment for one opencode child, with PWD at its cwd and any replay homes."""
+    directory = str(Path(cwd).expanduser().absolute())
+    env = {**os.environ, "PWD": directory}
+    if data_dir:
+        data = str(Path(data_dir).expanduser())
+        env["XDG_DATA_HOME"] = data
+        env["XDG_STATE_HOME"] = str(Path(data) / "state")
+    if config_dir:
+        env["OPENCODE_CONFIG_DIR"] = str(Path(config_dir).expanduser())
+    return env
+
+
 def run_reply(prompt: str, agent: str, model: str, cwd: str | os.PathLike) -> str:
     """Run one opencode reply and join the text parts of its JSON-lines output."""
     command = [
@@ -65,28 +111,185 @@ def run_reply(prompt: str, agent: str, model: str, cwd: str | os.PathLike) -> st
     result = subprocess.run(
         command,
         cwd=directory,
-        env={**os.environ, "PWD": directory},
+        env=child_env(directory),
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
     )
-    parts: list[str] = []
-    for line in result.stdout.splitlines():
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        part = event.get("part") if isinstance(event, dict) else None
-        if isinstance(part, dict) and part.get("type") == "text":
-            text = part.get("text")
-            if isinstance(text, str):
-                parts.append(text)
-    if result.returncode != 0 and not parts:
+    reply = join_text(result.stdout)
+    if result.returncode != 0 and not reply:
         raise RuntimeError(
             (result.stderr or result.stdout or f"opencode exited {result.returncode}").strip()
             or f"opencode exited {result.returncode}"
         )
-    return "".join(parts)
+    return reply
+
+
+def parse_model(model: str) -> tuple[str, str, str]:
+    """Split `provider/model#variant` into its three parts; no variant is ''."""
+    name, _, variant = model.partition("#")
+    provider, _, model_id = name.partition("/")
+    return provider, model_id, variant
+
+
+def new_id(prefix: str) -> str:
+    """An id of the prefix and 26 random ASCII letters and digits."""
+    alphabet = string.ascii_letters + string.digits
+    return prefix + "".join(random.choices(alphabet, k=26))
+
+
+def zero_tokens() -> dict:
+    return {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {"read": 0, "write": 0},
+    }
+
+
+def session_export(
+    case: dict,
+    directory: str,
+    model: str,
+    now_ms: int,
+) -> dict:
+    """The session file that carries the case's history into opencode."""
+    provider_id, model_id, variant = parse_model(model)
+    model_info = {"id": model_id, "providerID": provider_id, "variant": variant}
+    agent = case["agent"]
+    messages = []
+    for index, turn in enumerate(case["history"]):
+        created = now_ms + 1000 * index
+        if turn["role"] == "user":
+            messages.append({
+                "id": new_id("msg_"),
+                "type": "user",
+                "text": turn["text"],
+                "time": {"created": created},
+            })
+        else:
+            messages.append({
+                "id": new_id("msg_"),
+                "type": "assistant",
+                "agent": agent,
+                "model": dict(model_info),
+                "content": [{"type": "text", "text": turn["text"]}],
+                "finish": "stop",
+                "rawFinish": "stop",
+                "time": {"created": created, "streamed": created + 1, "completed": created + 2},
+                "cost": 0,
+                "tokens": zero_tokens(),
+            })
+    return {
+        "info": {
+            "id": new_id("ses_"),
+            "projectID": "3133fdab18104576500783d1a284af6facf0524e",
+            "agent": agent,
+            "model": model_info,
+            "cost": 0,
+            "tokens": zero_tokens(),
+            "outcome": "succeeded",
+            "time": {"created": now_ms, "updated": now_ms},
+            "title": f"replay {case.get('id', '')}",
+            "location": {"directory": directory},
+        },
+        "messages": messages,
+    }
+
+
+def run_child(command: list[str], cwd: str, env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run one opencode child with the replay environment."""
+    return subprocess.run(
+        command,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+
+
+def run_history_reply(
+    case: dict,
+    model: str,
+    cwd: str | os.PathLike,
+    data_dir: str | os.PathLike | None,
+    config_dir: str | os.PathLike | None,
+    rollout: bool,
+) -> str:
+    """Replay a case's history as real turns, then the follow-up."""
+    directory = str(Path(cwd).expanduser().absolute())
+    env = child_env(directory, data_dir, config_dir)
+    agent = case["agent"]
+    followup = case["followup"]
+
+    if not rollout:
+        export = session_export(case, directory, model, int(time.time() * 1000) - 10_000_000)
+        handle = tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", suffix=".json", delete=False
+        )
+        try:
+            with handle:
+                json.dump(export, handle, ensure_ascii=False)
+            imported = run_child(
+                [
+                    "opencode", "session", "import", "--standalone",
+                    "--directory", directory, handle.name,
+                ],
+                directory,
+                env,
+            )
+        finally:
+            try:
+                os.unlink(handle.name)
+            except OSError:
+                pass
+        if imported.returncode != 0:
+            raise RuntimeError(
+                (imported.stderr or imported.stdout
+                 or f"opencode exited {imported.returncode}").strip()
+                or f"opencode exited {imported.returncode}"
+            )
+        result = run_child(
+            [
+                "opencode", "run", "--standalone", "--auto",
+                "--session", export["info"]["id"], "--fork",
+                "--agent", agent, "-m", model, "--format", "json", followup,
+            ],
+            directory,
+            env,
+        )
+        reply = join_text(result.stdout)
+        if result.returncode != 0 and not reply:
+            raise RuntimeError(
+                (result.stderr or result.stdout
+                 or f"opencode exited {result.returncode}").strip()
+                or f"opencode exited {result.returncode}"
+            )
+        return reply
+
+    session_id = new_id("ses_")
+    texts = [turn["text"] for turn in case["history"] if turn["role"] == "user"]
+    texts.append(followup)
+    reply = ""
+    for text in texts:
+        result = run_child(
+            [
+                "opencode", "run", "--standalone", "--auto",
+                "--session", session_id, "--agent", agent,
+                "-m", model, "--format", "json", text,
+            ],
+            directory,
+            env,
+        )
+        reply = join_text(result.stdout)
+        if result.returncode != 0 and not reply:
+            raise RuntimeError(
+                (result.stderr or result.stdout
+                 or f"opencode exited {result.returncode}").strip()
+                or f"opencode exited {result.returncode}"
+            )
+    return reply
 
 
 def sentence_span(text: str, pos: int) -> tuple[int, int]:
@@ -255,29 +458,57 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--cwd", default=DEFAULT_CWD)
     parser.add_argument("--save", type=Path, default=None)
+    parser.add_argument("--data-dir", type=Path, default=None)
+    parser.add_argument("--config-dir", type=Path, default=None)
+    parser.add_argument("--parallel", type=int, default=1)
+    parser.add_argument("--only", default=None, help="comma-separated case ids to run")
+    parser.add_argument("--rollout", action="store_true")
     args = parser.parse_args(argv)
 
     cases = load_cases(args.cases)
+    if args.only:
+        wanted = {part.strip() for part in args.only.split(",") if part.strip()}
+        cases = [case for case in cases if case.get("id", "") in wanted]
     cwd = Path(args.cwd).expanduser()
     if args.save is not None:
         args.save.mkdir(parents=True, exist_ok=True)
+
+    def work(case: dict) -> str:
+        if case.get("history"):
+            return run_history_reply(
+                case, args.model, str(cwd), args.data_dir, args.config_dir, args.rollout
+            )
+        return run_reply(build_prompt(case), case["agent"], args.model, str(cwd))
+
+    jobs = [(case_index, run) for case_index, case in enumerate(cases)
+            for run in range(1, args.runs + 1)]
+    outcomes: dict[tuple[int, int], str | Exception] = {}
+    with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
+        futures = {
+            pool.submit(work, cases[case_index]): (case_index, run)
+            for case_index, run in jobs
+        }
+        for future, key in futures.items():
+            try:
+                outcomes[key] = future.result()
+            except Exception as error:  # one failed run stays out of the counts
+                outcomes[key] = error
 
     attempts = 0
     failures = 0
     last_error: Exception | None = None
     for index, case in enumerate(cases):
-        prompt = build_prompt(case)
         replies: list[str] = []
         for run in range(1, args.runs + 1):
             attempts += 1
-            try:
-                reply = run_reply(prompt, case["agent"], args.model, str(cwd))
-            except Exception as error:  # one failed run stays out of the counts
+            outcome = outcomes.get((index, run))
+            if isinstance(outcome, Exception):
                 failures += 1
-                last_error = error
-                print(f"replay_check: run {run} of case {case.get('id', '')} failed: {error}",
+                last_error = outcome
+                print(f"replay_check: run {run} of case {case.get('id', '')} failed: {outcome}",
                       file=sys.stderr)
                 continue
+            reply = outcome or ""
             replies.append(reply)
             if args.save is not None:
                 saved = args.save / f"{case.get('id', '')}-{run}.md"
