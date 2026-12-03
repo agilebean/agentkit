@@ -56,9 +56,13 @@ def run_reply(prompt: str, agent: str, model: str, cwd: str | os.PathLike) -> st
         "opencode", "run", "--standalone", "--auto", "--agent", agent,
         "-m", model, "--format", "json", prompt,
     ]
+    # opencode reads its project folder from PWD, which subprocess would leave at
+    # the caller's folder, so the child gets PWD set to its own cwd.
+    directory = str(Path(cwd).expanduser().absolute())
     result = subprocess.run(
         command,
-        cwd=str(cwd),
+        cwd=directory,
+        env={**os.environ, "PWD": directory},
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
