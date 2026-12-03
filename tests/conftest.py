@@ -26,7 +26,7 @@ pytest_plugins = ["pytester", "agentkit.testing.hostguard"]
 
 HANJI = "/Applications/Hanji.app/Contents/MacOS/hanji"
 SOCRATES = Path(os.environ.get("NOTE_BUILD_SOCRATES") or Path.home() / "Software" / "Prototypes" / "socrates")
-DATA = Path(os.environ.get("HUMAN_QUALITY_DATA") or SOCRATES / "docs" / "human quality" / "data")
+DATA = Path(os.environ.get("HUMAN_QUALITY_DATA") or SOCRATES / "agent" / "quality" / "data")
 DATA_TESTS = {"test_wording_eval", "test_say"}
 
 

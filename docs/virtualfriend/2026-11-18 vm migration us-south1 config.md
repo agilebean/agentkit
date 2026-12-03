@@ -1,6 +1,6 @@
 # One-shot configuration: virtualfriend VM
 
-Every value needed to build the production machine from nothing, in the order it is applied. The plan and its acceptance tests are in [2026-11-18 vm migration us-south1.md](2026-11-18%20vm%20migration%20us-south1.md).
+Every value needed to build the production machine from nothing, in the order it is applied. The plan and its acceptance tests are in [2026-11-18 vm migration runbook.md](../runbooks/2026-11-18%20vm%20migration%20runbook.md).
 
 Values marked ✔ were read off the running system on 2026-11-18, not copied from an older document.
 

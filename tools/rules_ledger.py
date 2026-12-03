@@ -9,7 +9,7 @@
     python3 tools/rules_ledger.py trim RULES.md DECISIONS.tsv REGISTER.md REF   cuts a batch of rules to cards
     python3 tools/rules_ledger.py review BEFORE.md AFTER.md OUT.html 160,111,22 TITLE   the batch's before and after
 
-Phases 0 and 1 of `docs/2026-11-23 rules redesign plan.md`. `build` splits RULES.md into units: a sentence
+Phases 0 and 1 of `docs/plans/2026-11-23 rules redesign plan.md`. `build` splits RULES.md into units: a sentence
 of a paragraph or bullet, a heading, a table row, a fenced code block. Each unit gets an identifier
 (`R17.004` is the fourth unit of rule 17, `S2.001` the first unit of the second level-2 section
 outside any rule) and a first-pass class: incident (a date, a quote of 25 characters or more, a

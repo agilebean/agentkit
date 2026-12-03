@@ -8,7 +8,7 @@
 The list of terms stays in socrates. A file holds one term a line; a blank line and a line
 starting with `#` are skipped, and a term is numbered by its 1-based position among the terms,
 not among the file's lines. The default list is
-`~/Software/Prototypes/socrates/docs/agentkit personal terms.txt`, so `--tree .` alone runs it
+`~/Software/Prototypes/socrates/agent/guards/agentkit personal terms.txt`, so `--tree .` alone runs it
 against agentkit. `--from-env` reads the same text from an environment variable, for a caller
 that holds it that way.
 
@@ -100,7 +100,7 @@ def scan(tree: Path, terms: list[str], skip: Path | None = None) -> list[str]:
     return [f"{shown}:{lineno}: term {position}" for shown, lineno, position in hits]
 
 
-SOCRATES_TERMS = Path.home() / "Software/Prototypes/socrates/docs/agentkit personal terms.txt"
+SOCRATES_TERMS = Path.home() / "Software/Prototypes/socrates/agent/guards/agentkit personal terms.txt"
 
 
 def main(argv: list[str] | None = None) -> int:

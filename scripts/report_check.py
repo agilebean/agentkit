@@ -4,7 +4,7 @@
     python3 scripts/report_check.py REPORT.md      exit 0 when it passes, 2 with one line per problem
 
 The report is the one text of a DeepSeek run that reaches Chaehan, so its form is fixed and this script,
-not the model, decides whether it holds (`docs/deepseek delegation plan.md`, "The report you get"):
+not the model, decides whether it holds (`docs/plans/2026-11-20 deepseek delegation plan.md`, "The report you get"):
 
     done: 14 of 14 acceptance tests pass
 

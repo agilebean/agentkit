@@ -4,7 +4,7 @@
 One request per section. Its system message is wording_writer_prompt.md (the
 rules) followed by wording_writer_examples.md (eight card and line pairs
 Chaehan accepted, kept with his other private data in socrates, under
-docs/human quality/data); its user message is the section's
+agent/quality/data); its user message is the section's
 cards, one per line. Nothing else goes in: no skill, no memory file, no source
 line. A pair whose `thing` shares a word with a card's `thing` is swapped for
 the next unused row of wording_pairs.tsv, so a pair about the note's own topic
@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Chaehan's labelled lines and accepted examples are private: they live in socrates, never in this public repository.
 DATA = Path(os.environ.get("HUMAN_QUALITY_DATA")
-            or Path.home() / "Software" / "Prototypes" / "socrates" / "docs" / "human quality" / "data")
+            or Path.home() / "Software" / "Prototypes" / "socrates" / "agent" / "quality" / "data")
 PROMPT = ROOT / "wording_writer_prompt.md"
 EXAMPLES = DATA / "wording_writer_examples.md"
 PAIRS = DATA / "wording_pairs.tsv"
