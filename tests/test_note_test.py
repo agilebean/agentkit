@@ -141,3 +141,16 @@ def test_longest_gap_counts_from_the_segment_start_to_its_end() -> None:
     assert nt.longest_gap(0, 10, [2, 3]) == 7
     assert nt.longest_gap(0, 10, []) == 10
     assert nt.longest_gap(0, 10, [12]) == 10
+
+
+def test_model_replaces_the_provider_chain_in_order() -> None:
+    a = type("A", (), {"model": ["anthropic/claude-x", "openai/gpt-y#max"],
+                       "start": nt.PROVIDERS[0], "variant": "high"})()
+    assert nt.provider_chain(a) == ["anthropic/claude-x", "openai/gpt-y#max"]
+
+
+def test_without_model_the_chain_is_providers() -> None:
+    a = type("A", (), {"model": None, "start": nt.PROVIDERS[0], "variant": "high"})()
+    assert nt.provider_chain(a) == ["opencode-go/deepseek-v4.1-flash#high", "deepseek/deepseek-flash#high"]
+    a = type("A", (), {"model": None, "start": nt.PROVIDERS[1], "variant": "low"})()
+    assert nt.provider_chain(a) == ["deepseek/deepseek-flash#low"]
