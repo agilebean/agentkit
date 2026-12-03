@@ -5984,3 +5984,20 @@ The login chooses the browser. Work done as the virtualfriend.chat account - the
 Safari exposes no debugging port to attach the way Brave does, so a virtualfriend page that must be checked is opened for Chaehan, and his own eyes or the API path with that account's token is what the check uses. The token grants the `adwords` scope but the Ads API also needs a developer token, which this work does not hold, so the Google Ads interface is reached only through that Safari session.
 
 Failure mode: 2026-11-30, a virtualfriend.chat consent was sent to the default browser three times and landed in Brave, the browser of the other account.
+
+
+### 264. A document goes in the folder named for what it is for, and every folder has an index
+
+A document lives in the folder of its purpose and never in a loose pile. In socrates, `decisions/` holds the decisions Chaehan made, `matters/` the letters, filings, positions, scripts and evidence for one real-world matter (a tax authority, a refund claim), `research/` the analyses written for Chaehan to read, `life/` the life overviews and challenges that their skills write, `stocks/` the stock reviews, and `agent/` how the agents are built and corrected: `failures.md` and `wording cases.md` at its root, and `plans/`, `records/`, `reference/`, `lessons/`, `quality/`, `usage/` and `guards/` below. `projects/` holds code and course material. In agentkit, `docs/` holds `plans/` (living plans), `runbooks/`, `reports/` (the report of a runbook), `analyses/`, `archive/` (retired plans) and `virtualfriend/` (until that repository exists on this Mac). A kind of document that recurs three times gets a folder of its own, and a document that fits no folder is a sign to name the folder, never to add a loose file.
+
+Names follow Chaehan's decision of 2026-11-23: `YYYY-MM-DD <words>.md`, lowercase words separated by spaces, no dashes. A folder that names the kind makes a kind word at the end optional, and three or more files of one work share a folder named for it.
+
+Every folder of documents has an `index.md` written by `scripts/docs_index.py <folder> --write`, and `--check` finds a stale one. The index is rewritten in the commit that adds, moves or deletes a document, and an agent looks in the index of the repository it works in before it searches.
+
+A move or a rename runs through `scripts/path_pointers.py` with a manifest of old and new paths. `--apply` rewrites every pointer in every repository, and `--check` exits 0 before the commit (rule 71). A move that fixes a document's place or name keeps its content byte for byte and is no rework, so rule 31's ban on renaming a dated snapshot does not apply to it.
+
+Chaehan, 2026-12-03: "the unsystematic documents. if there are semantic ways where clearly often occurring tasks have docs like decisions/ then make a clean folder structure. or workflow oriented."
+
+Neighbours: rules 31, 71 and 90.
+
+Evidence: task DD-10 of `docs/plans/2026-11-20 deepseek delegation plan.md`, which moved 78 documents in two repositories on 2026-12-03 with 272 pointers checked.
