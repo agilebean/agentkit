@@ -2687,6 +2687,7 @@ Work that inspects or verifies a result produces scratch: browser screenshots, t
 
 - Delete every scratch file and directory you created. Captures under a tool's working directory, temp renders placed next to the artifact, and one-off scripts all qualify.
 - Stop the background processes you started, local file servers included.
+- An experiment that replays an agent to measure its replies gives it read tools only (read, grep, glob, list, web, skills) and runs on a copy of the session database. The reply text is what is measured, and a write the replayed request asks for is no part of it. A block written as patterns over command text leaks: a heredoc or a script builds the path out of sight, a command-line tool reads its credentials from the home folder, and opencode's `session_move` changes the session's folder. Before the first run, a probe asks the replayed agent to write to each real store and passes only when every write fails; after the last run, `git log --since` in every repository and the version list of every note store show no change. Failure 296: replays of past sessions rewrote two Evernote notes 39 times and pushed four commits to three repositories.
 - Run `git status` before finishing. Delete the untracked paths that are yours. Do not leave them for the user to clear, and never commit them.
 - Keep the files the user asked for, and the tracked artifacts the task legitimately changes. Only your scratch goes away.
 - When a scratch artifact is worth keeping, say so and leave it on purpose.
@@ -2699,7 +2700,7 @@ Stated 2026-09-30: "always cleanup after such experiments".
 
 Neighbours: rules 163 and 203.
 
-Evidence: failures 198 and 278, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
+Evidence: failures 198, 278 and 296, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
 
 ### 91. The banned-token sweep is a step on the finished draft, not an intention
 
