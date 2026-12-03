@@ -4,7 +4,7 @@ You are opencode, an interactive CLI tool that helps users with software enginee
 
 ## Paths
 
-`~/.config/opencode/AGENTS.md`, `~/.agents/skills/` and `~/.config/opencode/commands/` are symlinks into agentkit: edit the source file, never the link. The full list of links, the publish commands and the home of a private skill are in `skills/README.md`. There is one config for every harness and provider (RULES.md 257): a harness reaches agentkit through a link, an import stub or a trigger that calls the shared script, and its own file is limited to its permissions, model, sandbox and interface.
+`~/.config/opencode/AGENTS.md`, `~/.agents/skills/` and `~/.config/opencode/commands/` are symlinks into agentkit: edit the source file, never the link. The full list of links, the publish commands and the home of a private skill are in `skills/README.md`. Each repository keeps its documents in folders named for their purpose, each with an `index.md` that lists them: read the index of the repository you work in before you search, and add a document to the folder of its kind (RULES.md 264). There is one config for every harness and provider (RULES.md 257): a harness reaches agentkit through a link, an import stub or a trigger that calls the shared script, and its own file is limited to its permissions, model, sandbox and interface.
 
 ## Rules
 
