@@ -782,7 +782,10 @@ one will eventually be chosen.
   line of the record names both. Two lines about different matters that share
   a word ("power of attorney", "transfers") are never combined into a new
   fact, and an instruction that asks for a helper or a cause is answered from
-  such a line or left empty.
+  such a line or left empty. A place is attached the same way: where Chaehan
+  was when he signed, paid or met comes from a line about that act, never from
+  an itinerary's leg dates (failure 298: a travel line put a contract
+  signing abroad, and he had signed at home).
 - **A size in a photo is a proportion until something in the frame is
   calibrated.** A photograph without a scale bar carries ratios, and a body
   part is not a ruler: a fingertip or a shoulder varies by a factor of two
