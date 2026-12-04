@@ -2433,8 +2433,8 @@ loads onto the machine.
   per model call states the money too, its calls times the price against the
   balance left, and every call in it runs on the model Chaehan named for the
   task, a judge or a checker included (Chaehan, 2026-12-04: "you should not use
-  deepseek pro but flash 4.1", after a V4 Pro judge took US$12.76 of the US$23
-  a replay study spent).
+  deepseek pro but flash 4.1", after V4 Pro, as judge and as a model under
+  test, took US$12.76 of the US$23.15 a replay study spent).
 - **Weight budget per call.** One browser page carries at most one slide at the
   render scale (960x540 CSS px, device scale 2 gives 1920x1080 px). Never build
   a contact sheet from full-size renders: render each page small and downscale
@@ -2451,8 +2451,11 @@ loads onto the machine.
   exercised once, cheaply, and only then run at scale. An experiment that
   compares changes runs each one on the few cases it aims at before all of
   them, and judges its replies before the next change makes any, so a spent
-  budget leaves judged results and never replies without a judgment (socrates
-  failure 295: two of six changes kept their replies and got no judgment).
+  budget leaves judged results and never replies without a judgment. It stops
+  when a check shows its measure cannot decide, whatever steps the plan still
+  lists (socrates failure 297: 178 replies were never judged, and five jobs
+  started two minutes after the baseline, judged twice, showed the measure could
+  not tell a change from noise).
 - **Stop at twice the stated cost.** If a pass takes twice the time or the load
   it announced, stop and report. Do not try a variant, and do not resume a pass
   after a crash or a restart without re-planning it. This extends rule 73's
@@ -2487,7 +2490,7 @@ loads onto the machine.
 
 Neighbours: rules 62 and 73.
 
-Evidence: failures 68, 106 and 295, and the entry "Evidence for rule 75", in socrates `agent/failures.md`.
+Evidence: failures 68, 106, 295 and 297, and the entry "Evidence for rule 75", in socrates `agent/failures.md`.
 
 ### 76. A user-quoted string is content to use, not a pointer to a place
 
@@ -2694,7 +2697,7 @@ Evidence: the entry "Evidence for rule 89" in socrates `agent/failures.md`.
 
 Work that inspects or verifies a result produces scratch: browser screenshots, temporary HTML or JSON files, converted files, throwaway scripts, a local server started to view an artifact. Scratch is not a deliverable. Remove it before you end the turn.
 
-- Delete every scratch file and directory you created. Captures under a tool's working directory, temp renders placed next to the artifact, and one-off scripts all qualify.
+- Delete every scratch file and directory you created. Captures under a tool's working directory, temp renders placed next to the artifact, and one-off scripts all qualify. Before scratch goes, take from it the figures the report needs, such as each model's cost per step: in failure 297 the deleted scratch database held the split of US$12.76 between the judge and the replies.
 - Stop the background processes you started, local file servers included.
 - An experiment that replays an agent to measure its replies gives it read tools only (read, grep, glob, list, web, skills) and runs on a copy of the session database. The reply text is what is measured, and a write the replayed request asks for is no part of it. A block written as patterns over command text leaks: a heredoc or a script builds the path out of sight, a command-line tool reads its credentials from the home folder, and opencode's `session_move` changes the session's folder. Before the first run, a probe asks the replayed agent to write to each real store and passes only when every write fails; after the last run, `git log --since` in every repository and the version list of every note store show no change. Failure 296: replays of past sessions rewrote two Evernote notes 39 times and pushed four commits to three repositories.
 - Run `git status` before finishing. Delete the untracked paths that are yours. Do not leave them for the user to clear, and never commit them.
@@ -2709,7 +2712,7 @@ Stated 2026-09-30: "always cleanup after such experiments".
 
 Neighbours: rules 163 and 203.
 
-Evidence: failures 198, 278 and 296, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
+Evidence: failures 198, 278, 296 and 297, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
 
 ### 91. The banned-token sweep is a step on the finished draft, not an intention
 
