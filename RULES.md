@@ -2429,7 +2429,12 @@ loads onto the machine.
 
 - **State the cost before the pass.** One line: how many renders, the expected
   seconds each, the peak memory, and how many GUI app launches. Then run it. A
-  pass whose cost cannot be stated in one line is two passes.
+  pass whose cost cannot be stated in one line is two passes. A pass that pays
+  per model call states the money too, its calls times the price against the
+  balance left, and every call in it runs on the model Chaehan named for the
+  task, a judge or a checker included (Chaehan, 2026-12-04: "you should not use
+  deepseek pro but flash 4.1", after a V4 Pro judge took US$12.76 of the US$23
+  a replay study spent).
 - **Weight budget per call.** One browser page carries at most one slide at the
   render scale (960x540 CSS px, device scale 2 gives 1920x1080 px). Never build
   a contact sheet from full-size renders: render each page small and downscale
@@ -2443,7 +2448,11 @@ loads onto the machine.
 - **Probe the tool contract on one element before the batch.** One slide before
   26, one table cell before a table, one file before a folder. Anything new to
   the toolchain (a property, a theme, a container, an attribute quoting rule) is
-  exercised once, cheaply, and only then run at scale.
+  exercised once, cheaply, and only then run at scale. An experiment that
+  compares changes runs each one on the few cases it aims at before all of
+  them, and judges its replies before the next change makes any, so a spent
+  budget leaves judged results and never replies without a judgment (socrates
+  failure 295: two of six changes kept their replies and got no judgment).
 - **Stop at twice the stated cost.** If a pass takes twice the time or the load
   it announced, stop and report. Do not try a variant, and do not resume a pass
   after a crash or a restart without re-planning it. This extends rule 73's
@@ -2478,7 +2487,7 @@ loads onto the machine.
 
 Neighbours: rules 62 and 73.
 
-Evidence: failures 68 and 106, and the entry "Evidence for rule 75", in socrates `agent/failures.md`.
+Evidence: failures 68, 106 and 295, and the entry "Evidence for rule 75", in socrates `agent/failures.md`.
 
 ### 76. A user-quoted string is content to use, not a pointer to a place
 
@@ -3707,7 +3716,7 @@ Four clauses about a definition or a test the agent hands to the user for him to
 teach from:
 
 - **When the user names a framing, a source or an analogy and asks for its definitions, the lookup is the work.** Setting it aside because it "will not land with the audience" is an assumption standing where evidence belongs: the definitions are read first, quoted, and then judged on what they say. A pointer to a body of knowledge the user already works from ("the best way I know is X") is a request for X, not a preference to be weighed against the agent's own framing; the retrieval half of such a sentence is the instruction, and the clause that follows it ("but that won't help ...") is a claim about the audience, never a licence to skip the retrieval.
-- **A criterion offered as a discriminator is run against every neighbouring case before it is presented.** Give it the cases it must separate, not the case it was coined for. A test that fails on the page it governs is not a definition. Enumerate that page's own cases first - the columns, rows and cells the sheet or document under discussion has, not the pair the criterion was coined for - and run the test down that list before writing it down. Rule 145's second clause gives the positive form - the test that works names the attribute that exists on one side only.
+- **A criterion offered as a discriminator is run against every neighbouring case before it is presented.** Give it the cases it must separate, not the case it was coined for. A test that fails on the page it governs is not a definition. Enumerate that page's own cases first - the columns, rows and cells the sheet or document under discussion has, not the pair the criterion was coined for - and run the test down that list before writing it down. Rule 145's second clause gives the positive form - the test that works names the attribute that exists on one side only. A measure that decides whether a change is kept is first run twice on the unchanged thing: what sets the copy apart from itself decides nothing, and the margin a change must clear is that difference (failure 295: judged twice, the same 75 replies put 8 of 15 cases "worse").
 - **A claim presented with worked examples is read back against its own terms before it is sent.** The examples are part of the claim, not decoration: each row is checked for whether its cells are of the kind the criterion names. Examples filled to fit a criterion certify it falsely.
 - **A criterion the user has already settled is held, not re-derived.** Where his record or his words hold a definition of the object under discussion, that definition is the frame the answer works in; a fresh criterion that competes with it is a defect even when it tests clean, and where it disagrees it is checked against his material before it is offered.
 
@@ -3725,7 +3734,7 @@ requirements in software you didn't do it".
 
 Neighbours: rule 145.
 
-Evidence: failure 52, and the entry "Evidence for rule 160", in socrates `agent/failures.md`.
+Evidence: failures 52 and 295, and the entry "Evidence for rule 160", in socrates `agent/failures.md`.
 
 ### 161. A definition supplies the term's content; a format is not a definition, and a term is never defined by itself
 
