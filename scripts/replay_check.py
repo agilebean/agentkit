@@ -16,6 +16,9 @@ and the follow-up is sent with `--fork`; `--rollout` sends the history's user
 turns and the follow-up one by one through one session instead. `--data-dir`
 and `--config-dir` give every child its own database and config, `--parallel`
 runs up to N replies at once, and `--only` limits the run to the named ids.
+Before the first model call, `experiment_guard.py` refuses a model that bills
+per call and a batch past its caps (Chaehan, 2026-12-05: experiments run only
+on a subscription and never continuously).
 
 For each case and each run the model is asked to answer `followup` from `context`
 alone, through `opencode run --standalone --auto --agent <agent> -m <model>
@@ -35,6 +38,7 @@ raised.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import random
@@ -123,6 +127,23 @@ def run_reply(prompt: str, agent: str, model: str, cwd: str | os.PathLike) -> st
             or f"opencode exited {result.returncode}"
         )
     return reply
+
+
+def load_guard():
+    """Import experiment_guard.py from this script's folder."""
+    path = Path(__file__).resolve().with_name("experiment_guard.py")
+    spec = importlib.util.spec_from_file_location("replay_check_experiment_guard", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def model_calls(case: dict, rollout: bool) -> int:
+    """Model runs one replay of the case starts: one, or one per user turn in a rollout."""
+    if rollout and case.get("history"):
+        return sum(1 for turn in case["history"] if turn.get("role") == "user") + 1
+    return 1
 
 
 def parse_model(model: str) -> tuple[str, str, str]:
@@ -482,6 +503,12 @@ def main(argv: list[str] | None = None) -> int:
 
     jobs = [(case_index, run) for case_index, case in enumerate(cases)
             for run in range(1, args.runs + 1)]
+    load_guard().check(
+        args.model,
+        sum(model_calls(cases[case_index], args.rollout) for case_index, _ in jobs),
+        max(1, args.parallel),
+        "replay_check",
+    )
     outcomes: dict[tuple[int, int], str | Exception] = {}
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
         futures = {

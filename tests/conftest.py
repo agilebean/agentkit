@@ -54,3 +54,10 @@ def pytest_runtest_setup(item):
 @pytest.fixture(autouse=True)
 def _no_literal_check(monkeypatch):
     monkeypatch.setenv("NOTE_BUILD_LITERAL", "0")
+
+
+@pytest.fixture(autouse=True)
+def _experiment_ledger_in_tmp(monkeypatch, tmp_path_factory):
+    """No test writes the real experiment ledger of experiment_guard.py."""
+    ledger = tmp_path_factory.mktemp("experiment-ledger") / "ledger.tsv"
+    monkeypatch.setenv("AGENT_EXPERIMENT_LEDGER", str(ledger))
