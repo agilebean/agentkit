@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Refuse an experiment batch that would bill per call, run on, or run unattended.
+
+Every script that runs a model many times to measure it (replay_check.py,
+reply_judge.py, a runner a session writes for one study) calls `check()` once
+before its first model call, with the model and the number of calls the batch
+will make. `check()` stops the batch when:
+
+- the provider is not a subscription. Only OpenCode Go (`opencode-go/...`) and
+  Claude Code on the claude.ai sign-in (`claude/...`) qualify. The direct
+  DeepSeek API, OpenCode Zen and any API key bill per call and are refused;
+- the batch holds more than MAX_CALLS_PER_BATCH calls, or runs more than
+  MAX_PARALLEL at once;
+- the calls already logged today plus this batch exceed MAX_CALLS_PER_DAY.
+
+A batch that passes is logged to the ledger before it runs, so a chain of
+batches started one after another meets the daily cap too. The caps change
+only on Chaehan's word, in a commit that quotes it. Chaehan, 2026-12-05:
+"if you do any experiments they should not be continuous and not use a direct
+api but only a subscription". The night of 2026-12-04 spent US$23.15 on the
+direct DeepSeek API in 581 replies and 806 judge calls (socrates failure 297).
+
+The ledger is `~/.cache/agent-experiments/ledger.tsv`, or the path in the
+environment variable AGENT_EXPERIMENT_LEDGER.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import os
+import subprocess
+from pathlib import Path
+
+SUBSCRIPTION_PROVIDERS = frozenset({"opencode-go", "claude"})
+MAX_CALLS_PER_BATCH = 20
+MAX_CALLS_PER_DAY = 60
+MAX_PARALLEL = 2
+PER_CALL_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
+class ExperimentRefused(SystemExit):
+    """Raised with the reason when a batch may not run."""
+
+
+def ledger_path() -> Path:
+    override = os.environ.get("AGENT_EXPERIMENT_LEDGER")
+    if override:
+        return Path(override)
+    return Path.home() / ".cache" / "agent-experiments" / "ledger.tsv"
+
+
+def provider_of(model: str) -> str:
+    """The part of `provider/model#variant` before the first slash."""
+    return model.partition("#")[0].partition("/")[0]
+
+
+def calls_today(path: Path, today: _dt.date) -> int:
+    if not path.exists():
+        return 0
+    total = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if len(parts) < 4 or not parts[0].startswith(today.isoformat()):
+            continue
+        try:
+            total += int(parts[3])
+        except ValueError:
+            continue
+    return total
+
+
+def check(model: str, calls: int, parallel: int, script: str,
+          now: _dt.datetime | None = None) -> None:
+    """Stop the batch with the reason, or log it and return."""
+    provider = provider_of(model)
+    if provider not in SUBSCRIPTION_PROVIDERS:
+        raise ExperimentRefused(
+            f"experiment_guard: {model} bills per call; experiments run only on a "
+            f"subscription ({', '.join(sorted(SUBSCRIPTION_PROVIDERS))})"
+        )
+    if calls > MAX_CALLS_PER_BATCH:
+        raise ExperimentRefused(
+            f"experiment_guard: {calls} calls in one batch; the cap is "
+            f"{MAX_CALLS_PER_BATCH}. Split it, report each batch, and start the next "
+            "only after the report"
+        )
+    if parallel > MAX_PARALLEL:
+        raise ExperimentRefused(
+            f"experiment_guard: {parallel} calls at once; the cap is {MAX_PARALLEL}"
+        )
+    now = now or _dt.datetime.now()
+    path = ledger_path()
+    done = calls_today(path, now.date())
+    if done + calls > MAX_CALLS_PER_DAY:
+        raise ExperimentRefused(
+            f"experiment_guard: {done} calls logged today and {calls} more would pass "
+            f"the daily cap of {MAX_CALLS_PER_DAY}"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as ledger:
+        ledger.write(f"{now.isoformat(timespec='seconds')}\t{script}\t{model}\t{calls}\n")
+
+
+def subscription_env(env: dict[str, str] | None = None) -> dict[str, str]:
+    """A copy of the environment without the keys that make Claude Code bill per call."""
+    clean = dict(os.environ if env is None else env)
+    for key in PER_CALL_KEYS:
+        clean.pop(key, None)
+    return clean
+
+
+def claude_on_subscription(env: dict[str, str] | None = None) -> bool:
+    """True when `claude auth status` reports the claude.ai sign-in."""
+    result = subprocess.run(
+        ["claude", "auth", "status"], capture_output=True, text=True,
+        env=subscription_env(env), stdin=subprocess.DEVNULL, timeout=60,
+    )
+    try:
+        status = json.loads(result.stdout)
+    except ValueError:
+        return False
+    return bool(status.get("loggedIn")) and status.get("authMethod") == "claude.ai"

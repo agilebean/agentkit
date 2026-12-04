@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "reply_judge.py"
 _spec = importlib.util.spec_from_file_location("reply_judge", SCRIPT_PATH)
 assert _spec and _spec.loader
@@ -245,3 +247,21 @@ def test_compare_rejects_a_variant_that_worsens_one_case(tmp_path, capsys) -> No
 
     out = capsys.readouterr().out
     assert "falls on 3 of 5 runs; cases worse: b; keep: no" in out
+
+
+def test_the_judge_defaults_to_flash_on_the_opencode_go_subscription() -> None:
+    assert judge.DEFAULT_MODEL == "opencode-go/deepseek-v4.1-flash#high"
+
+
+def test_a_judge_model_billed_per_call_stops_before_any_call(monkeypatch, tmp_path) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(judge.subprocess, "run", lambda command, **kw: calls.append(command))
+    replies = tmp_path / "replies"
+    write_reply(replies, "one", 1, "A reply.")
+    cases = write_cases(
+        tmp_path / "cases.jsonl",
+        {"id": "one", "agent": "socrates", "followup": "Q?", "keep": []},
+    )
+    with pytest.raises(SystemExit, match="bills per call"):
+        judge.main([str(cases), "--replies", str(replies), "--model", "deepseek/deepseek-v4-pro#high"])
+    assert calls == []

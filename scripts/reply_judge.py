@@ -12,7 +12,10 @@ is next, and which words a stranger cannot follow. A case with a non-empty
 `keep` list also gets call B: one kept, absent or broken verdict per point.
 Each judge call runs `opencode run --standalone --agent replay-judge` in an
 empty working directory with a temporary config that holds only that agent, so
-none of Chaehan's setup reaches it. An answer that is not JSON is asked once
+none of Chaehan's setup reaches it. Before the first call,
+`experiment_guard.py` refuses a model that bills per call and a batch past its
+caps; the judge runs on DeepSeek V4.1 Flash through OpenCode Go (Chaehan,
+2026-12-04: "you should not use deepseek pro but flash 4.1"). An answer that is not JSON is asked once
 more; a second failure records the reply as `judge_failed` and leaves it out of
 every count.
 """
@@ -29,7 +32,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-DEFAULT_MODEL = "deepseek/deepseek-v4-pro#high"
+DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#high"
 
 JUDGE_AGENT = """---
 description: Fixed-rubric reader for replay replies
@@ -335,6 +338,18 @@ def main(argv: list[str] | None = None) -> int:
     for case in cases:
         for run, path in reply_runs(args.replies, case.get("id", "")).items():
             jobs.append((case, run, path))
+
+    guard_path = Path(__file__).resolve().with_name("experiment_guard.py")
+    guard_spec = importlib.util.spec_from_file_location("reply_judge_experiment_guard", guard_path)
+    guard = importlib.util.module_from_spec(guard_spec)
+    assert guard_spec.loader is not None
+    guard_spec.loader.exec_module(guard)
+    guard.check(
+        args.model,
+        sum(2 if case.get("keep") else 1 for case, _, _ in jobs),
+        max(1, args.parallel),
+        "reply_judge",
+    )
 
     results: dict[tuple[str, int], dict] = {}
     with tempfile.TemporaryDirectory(prefix="reply-judge-config-") as config_name, \

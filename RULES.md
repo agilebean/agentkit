@@ -2437,7 +2437,14 @@ loads onto the machine.
   balance left, and every call in it runs on the model Chaehan named for the
   task, a judge or a checker included (Chaehan, 2026-12-04: "you should not use
   deepseek pro but flash 4.1", after V4 Pro, as judge and as a model under
-  test, took US$12.76 of the US$23.15 a replay study spent).
+  test, took US$12.76 of the US$23.15 a replay study spent). An experiment runs
+  only on a subscription, never on an API billed per call, in batches of at
+  most 20 calls that each end in a report before the next starts, at most 60
+  calls a day,
+  and `scripts/experiment_guard.py` refuses anything else (Chaehan, 2026-12-05:
+  "remember that if you do any experiments they should not be continuous and
+  not use a direct api but only a subscription"). That night cost 2.4 times
+  everything opencode had used since 2026-08-06.
 - **Weight budget per call.** One browser page carries at most one slide at the
   render scale (960x540 CSS px, device scale 2 gives 1920x1080 px). Never build
   a contact sheet from full-size renders: render each page small and downscale

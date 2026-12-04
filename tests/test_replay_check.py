@@ -392,3 +392,17 @@ def test_only_runs_the_named_case(monkeypatch, tmp_path, capsys) -> None:
     assert "case first" not in out
 
 
+
+
+def test_a_model_billed_per_call_stops_the_batch_before_any_reply(monkeypatch, tmp_path) -> None:
+    prompts = replies_with(monkeypatch, "never sent")
+    with pytest.raises(SystemExit, match="bills per call"):
+        run_cli(monkeypatch, tmp_path, case(), extra=["--model", "deepseek/deepseek-flash#max"])
+    assert prompts == []
+
+
+def test_a_batch_past_twenty_replies_stops_before_any_reply(monkeypatch, tmp_path) -> None:
+    prompts = replies_with(monkeypatch, "never sent")
+    with pytest.raises(SystemExit, match="cap is 20"):
+        run_cli(monkeypatch, tmp_path, case(), extra=["--runs", "21"])
+    assert prompts == []
