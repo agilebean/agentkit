@@ -2453,7 +2453,7 @@ loads onto the machine.
   them, and judges its replies before the next change makes any, so a spent
   budget leaves judged results and never replies without a judgment. It stops
   when a check shows its measure cannot decide, whatever steps the plan still
-  lists (socrates failure 297: 178 replies were never judged, and five jobs
+  lists (socrates failure 297: 253 of 581 replies got no complete judgment, and five jobs
   started two minutes after the baseline, judged twice, showed the measure could
   not tell a change from noise).
 - **Stop at twice the stated cost.** If a pass takes twice the time or the load
