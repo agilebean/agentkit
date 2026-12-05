@@ -58,6 +58,7 @@ def _no_literal_check(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _experiment_ledger_in_tmp(monkeypatch, tmp_path_factory):
-    """No test writes the real experiment ledger of experiment_guard.py."""
-    ledger = tmp_path_factory.mktemp("experiment-ledger") / "ledger.tsv"
-    monkeypatch.setenv("AGENT_EXPERIMENT_LEDGER", str(ledger))
+    """No test writes the real experiment ledger of experiment_guard.py or reads the Mac's model prices."""
+    folder = tmp_path_factory.mktemp("experiment-ledger")
+    monkeypatch.setenv("AGENT_EXPERIMENT_LEDGER", str(folder / "ledger.tsv"))
+    monkeypatch.setenv("AGENT_EXPERIMENT_MODELS", str(folder / "models.json"))

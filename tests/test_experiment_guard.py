@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -79,3 +80,44 @@ def test_the_read_only_args_give_the_reply_read_tools_and_no_bypass() -> None:
 def test_a_captured_request_with_a_connector_tool_is_caught() -> None:
     assert guard.tools_beyond_read(["Read", "Grep", "Glob", "DeferredToolPlaceholder"]) == []
     assert guard.tools_beyond_read(["Read", "ToolSearch", "mcp__gmail__send"]) == ["ToolSearch", "mcp__gmail__send"]
+
+
+def _prices(tmp_path, monkeypatch) -> None:
+    listing = {"opencode": {"models": {
+        "deepseek-v4-flash-free": {"cost": {"input": 0, "output": 0}},
+        "deepseek-v4-flash": {"cost": {"input": 0.14, "output": 0.28}},
+    }}}
+    path = tmp_path / "models.json"
+    path.write_text(json.dumps(listing))
+    monkeypatch.setenv("AGENT_EXPERIMENT_MODELS", str(path))
+
+
+def test_a_model_priced_at_zero_runs(tmp_path, monkeypatch) -> None:
+    _prices(tmp_path, monkeypatch)
+    guard.check("opencode/deepseek-v4-flash-free", 3, 1, "test", now=NOON)
+
+
+def test_a_paid_model_of_the_same_provider_is_refused(tmp_path, monkeypatch) -> None:
+    _prices(tmp_path, monkeypatch)
+    with pytest.raises(guard.ExperimentRefused, match="bills per call"):
+        guard.check("opencode/deepseek-v4-flash", 3, 1, "test", now=NOON)
+
+
+def test_a_model_missing_from_the_price_list_is_refused() -> None:
+    with pytest.raises(guard.ExperimentRefused, match="bills per call"):
+        guard.check("opencode/deepseek-v4-flash-free", 3, 1, "test", now=NOON)
+
+
+def test_a_grant_lifts_the_day_cap_by_its_count_only() -> None:
+    for _ in range(3):
+        guard.check("claude/claude-haiku", 20, 1, "test", now=NOON)
+    guard.grant(9, "you must run the whole batch now", now=NOON)
+    guard.check("claude/claude-haiku", 9, 1, "test", now=NOON)
+    with pytest.raises(guard.ExperimentRefused, match="daily cap"):
+        guard.check("claude/claude-haiku", 1, 1, "test", now=NOON)
+    assert "you must run the whole batch now" in guard.ledger_path().read_text()
+
+
+def test_a_grant_needs_his_words() -> None:
+    with pytest.raises(guard.ExperimentRefused, match="words"):
+        guard.grant(9, "  ", now=NOON)
