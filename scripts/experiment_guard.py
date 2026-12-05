@@ -22,6 +22,13 @@ direct DeepSeek API in 581 replies and 806 judge calls (socrates failure 297).
 
 The ledger is `~/.cache/agent-experiments/ledger.tsv`, or the path in the
 environment variable AGENT_EXPERIMENT_LEDGER.
+
+A runner that calls `claude -p` passes CLAUDE_READ_ONLY_ARGS, so the reply
+under test has read tools only (RULES.md 90), and before its first call it
+captures one request at a local stand-in server that calls no model and
+stops unless `tools_beyond_read()` finds none. Without the flags a run
+inherits Chaehan's default bypassPermissions and reaches the Gmail connector
+through ToolSearch (socrates failure 296, 2026-12-05).
 """
 from __future__ import annotations
 
@@ -36,6 +43,16 @@ MAX_CALLS_PER_BATCH = 20
 MAX_CALLS_PER_DAY = 60
 MAX_PARALLEL = 2
 PER_CALL_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# No shell, edit, MCP server, claude.ai connector or skill, and no permission
+# beyond the three read tools; --restricted also keeps the file tools inside
+# the working folder and the folders given with --add-dir.
+CLAUDE_READ_ONLY_ARGS = (
+    "--restricted", "--tools", "Read,Grep,Glob", "--strict-mcp-config",
+    "--permission-mode", "dontAsk", "--disable-slash-commands",
+)
+# DeferredToolPlaceholder is an inert entry Claude Code adds to keep deferred
+# loading on; it has no handler, and without ToolSearch nothing loads behind it.
+READ_ONLY_TOOLS = frozenset({"Read", "Grep", "Glob", "DeferredToolPlaceholder"})
 
 
 class ExperimentRefused(SystemExit):
@@ -107,6 +124,11 @@ def subscription_env(env: dict[str, str] | None = None) -> dict[str, str]:
     for key in PER_CALL_KEYS:
         clean.pop(key, None)
     return clean
+
+
+def tools_beyond_read(tool_names) -> list[str]:
+    """The tools in a captured request that are not read tools; empty for a read-only run."""
+    return sorted(set(tool_names) - READ_ONLY_TOOLS)
 
 
 def claude_on_subscription(env: dict[str, str] | None = None) -> bool:
