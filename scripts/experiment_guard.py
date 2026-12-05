@@ -7,15 +7,20 @@ before its first model call, with the model and the number of calls the batch
 will make. `check()` stops the batch when:
 
 - the provider is not a subscription. Only OpenCode Go (`opencode-go/...`) and
-  Claude Code on the claude.ai sign-in (`claude/...`) qualify. The direct
-  DeepSeek API, OpenCode Zen and any API key bill per call and are refused;
+  Claude Code on the claude.ai sign-in (`claude/...`) qualify, and a model that
+  opencode's model list prices at 0 for input and output, such as
+  `opencode/deepseek-v4-flash-free` (Chaehan, 2026-12-05: "for testing deepseek
+  use the free deepseek model available in opencode"). The direct DeepSeek API,
+  the paid OpenCode Zen models and any API key bill per call and are refused;
 - the batch holds more than MAX_CALLS_PER_BATCH calls, or runs more than
   MAX_PARALLEL at once;
 - the calls already logged today plus this batch exceed MAX_CALLS_PER_DAY.
 
 A batch that passes is logged to the ledger before it runs, so a chain of
 batches started one after another meets the daily cap too. The caps change
-only on Chaehan's word, in a commit that quotes it. Chaehan, 2026-12-05:
+only on Chaehan's word, in a commit that quotes it. `grant()` lifts one day's
+cap by a number of calls on his word for that day, and logs the words with
+it. Chaehan, 2026-12-05:
 "if you do any experiments they should not be continuous and not use a direct
 api but only a subscription". The night of 2026-12-04 spent US$23.15 on the
 direct DeepSeek API in 581 replies and 806 judge calls (socrates failure 297).
@@ -86,11 +91,41 @@ def calls_today(path: Path, today: _dt.date) -> int:
     return total
 
 
+def models_path() -> Path:
+    override = os.environ.get("AGENT_EXPERIMENT_MODELS")
+    if override:
+        return Path(override)
+    return Path.home() / ".cache" / "opencode" / "models.json"
+
+
+def is_free(model: str) -> bool:
+    """True when opencode's model list prices the model at 0 for input and output."""
+    provider, _, name = model.partition("#")[0].partition("/")
+    try:
+        listing = json.loads(models_path().read_text(encoding="utf-8"))
+        cost = listing[provider]["models"][name]["cost"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return cost.get("input") == 0 and cost.get("output") == 0
+
+
+def grant(calls: int, words: str, now: _dt.datetime | None = None) -> None:
+    """Lift today's cap by `calls` on Chaehan's quoted words, logged in the ledger."""
+    if calls <= 0 or not words.strip():
+        raise ExperimentRefused("experiment_guard: a grant needs a positive count and Chaehan's words")
+    now = now or _dt.datetime.now()
+    path = ledger_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    quoted = " ".join(words.split())
+    with path.open("a", encoding="utf-8") as ledger:
+        ledger.write(f"{now.isoformat(timespec='seconds')}\tgrant\t{quoted}\t{-calls}\n")
+
+
 def check(model: str, calls: int, parallel: int, script: str,
           now: _dt.datetime | None = None) -> None:
     """Stop the batch with the reason, or log it and return."""
     provider = provider_of(model)
-    if provider not in SUBSCRIPTION_PROVIDERS:
+    if provider not in SUBSCRIPTION_PROVIDERS and not is_free(model):
         raise ExperimentRefused(
             f"experiment_guard: {model} bills per call; experiments run only on a "
             f"subscription ({', '.join(sorted(SUBSCRIPTION_PROVIDERS))})"
