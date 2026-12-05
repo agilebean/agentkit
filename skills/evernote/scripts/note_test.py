@@ -12,11 +12,19 @@ folder's `write` and its execute call, and the outcome comes from the folder's o
 The run is the installed path: `opencode run --agent socrates` with the brief as the message, so the agent reads
 the evernote skill and drives note_build.py itself. It runs against a private `opencode serve` this script starts
 (class Server), not `--standalone`, so that the server's event stream shows the model reasoning while `opencode run`
-prints nothing; a server that fails to start falls back to `--standalone`. Providers, in order: the OpenCode Go API
-(opencode-go/deepseek-v4.1-flash#high), then the direct DeepSeek API (deepseek/deepseek-flash#high). A provider
-error (spent quota, model unavailable, cut connection) moves the same session to the next provider at once.
+prints nothing; a server that fails to start falls back to `--standalone`. Providers, in order: the free OpenCode
+model (opencode/deepseek-v4.1-flash-free#high, no charge), then the OpenCode Go subscription
+(opencode-go/deepseek-v4.1-flash#high), then the direct DeepSeek API (deepseek/deepseek-flash#high), which bills per
+call and is the last resort. A provider error (spent quota, model unavailable, cut connection) moves the same session
+to the next provider at once.
 
-`--model provider/model#variant` (repeatable) replaces those two in the order given, so any model opencode
+The run waits for the evernote MCP to connect before it launches: `opencode serve` answers "server listening" long
+before its MCP servers are up, and a run started on that answer saw only the opencode and browser namespaces, so every
+Evernote call failed with "Unknown tool namespace 'evernote'" (measured 2026-12-05: 0.2 s after start /api/mcp held
+no MCP, at 1.2 s evernote was connected). A run that finds no evernote still goes on, since a Hanji run does not use
+Evernote.
+
+`--model provider/model#variant` (repeatable) replaces those three in the order given, so any model opencode
 offers runs the build and a skill that names note_test.py is not tied to DeepSeek; `--start` and `--variant` are
 ignored then, and the availability probe runs against the first model given. With no `--model`, the chain is
 unchanged.
@@ -44,10 +52,14 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-PROVIDERS = ["opencode-go/deepseek-v4.1-flash#high", "deepseek/deepseek-flash#high"]
+PROVIDERS = ["opencode/deepseek-v4.1-flash-free#high", "opencode-go/deepseek-v4.1-flash#high",
+             "deepseek/deepseek-flash#high"]
+# The MCP servers the evernote skill's runs need; a run waits for these before it launches (Server.wait_mcp).
+MCP_NEEDED = ("evernote",)
 PROVIDER_ERROR = re.compile(r"quota|usage limit|unavailable|rate.?limit|\b429\b|\b5\d\d\b|ECONNRESET|socket|"
                             r"overloaded|provider\.", re.I)
 SOCRATES = Path.home() / "Software" / "Prototypes" / "socrates"
@@ -92,6 +104,7 @@ class Server:
         self.retries: list[str] = []
         self.log = log.open("a", encoding="utf-8")
         self.listening = threading.Event()
+        self.mcp: tuple[bool, float, dict] = (False, 0.0, {})  # (all connected, seconds waited, statuses)
         # localhost never goes through a proxy from the environment
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -100,7 +113,7 @@ class Server:
         return self.ticks[-1] if self.ticks else 0.0
 
     def start(self, wait: float = 20) -> bool:
-        """Start the server on a free port; True once it listens and its event stream is open."""
+        """Start the server on a free port; True once it listens, its event stream is open and its MCP is polled."""
         self.p = subprocess.Popen(["opencode", "serve", "--hostname", "127.0.0.1", "--port", "0"], cwd=self.cwd,
                                   env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, start_new_session=True)
@@ -109,7 +122,39 @@ class Server:
             self.stop()
             return False
         threading.Thread(target=self._watch, daemon=True).start()
+        self.mcp = self.wait_mcp()
         return True
+
+    def wait_mcp(self, names=MCP_NEEDED, cap: float = 20,
+                 every: float = 0.5) -> tuple[bool, float, dict]:
+        """Poll the server's MCP list until every name in `names` is connected, or `cap` seconds pass.
+
+        `opencode serve` prints "server listening" before its MCP servers have connected, and `opencode run
+        --server` launched on that line started a session that saw only the opencode and browser namespaces, so
+        every Evernote call failed with "Unknown tool namespace 'evernote'" (2026-12-05). The first /api/mcp
+        request also loads the project location, so data: [] comes back once even when nothing is wrong.
+
+        Returns (all connected, seconds waited, {name: last status or "absent"}). A request that fails counts as
+        a poll with no data and the loop goes on.
+        """
+        auth = "Basic " + base64.b64encode(f"opencode:{self.password}".encode()).decode()
+        url = (self.url + "/api/mcp?location%5Bdirectory%5D=" + urllib.parse.quote(str(self.cwd), safe=""))
+        t0 = time.time()
+        last: dict = {n: "absent" for n in names}
+        while True:
+            try:
+                with self.opener.open(urllib.request.Request(url, headers={"Authorization": auth}),
+                                      timeout=max(min(every * 2, cap), 1.0)) as r:
+                    data = json.loads(r.read().decode("utf-8", "replace")).get("data") or []
+                held = {str(m.get("name")): str((m.get("status") or {}).get("status") or "") for m in data}
+                last = {n: held.get(n) or "absent" for n in names}
+            except Exception:
+                last = {n: "absent" for n in names}
+            if all(v == "connected" for v in last.values()):
+                return True, time.time() - t0, last
+            if time.time() - t0 >= cap:
+                return False, time.time() - t0, last
+            time.sleep(every)
 
     def _drain(self) -> None:
         for line in self.p.stdout:
@@ -279,6 +324,13 @@ class Run:
         if s.start():
             self.server = s
             self.say(f"SERVER {s.url}: its event stream counts as the model streaming")
+            ok, secs, status = s.mcp
+            if ok:
+                self.say(f"MCP {' '.join(MCP_NEEDED)} connected in {secs:.1f} s")
+            else:
+                self.say(f"MCP not connected after {secs:.0f} s: "
+                         + "; ".join(f"{n}={v}" for n, v in status.items())
+                         + "; the agent's execute call will not see that namespace")
         else:
             self.say("SERVER did not start in 20 s: running --standalone, where a reasoning step longer than "
                      f"--idle ({self.a.idle} s) looks dead")
@@ -498,11 +550,18 @@ class Run:
 
     def report(self, code: int, why: str) -> None:
         hm = lambda t: time.strftime("%H:%M:%S", time.localtime(t))
+        if not self.server:
+            mcp = "MCP at launch: not checked (no server)."
+        elif self.server.mcp[0]:
+            mcp = (f"MCP at launch: {' '.join(MCP_NEEDED)} connected after {self.server.mcp[1]:.1f} s.")
+        else:
+            mcp = (f"MCP at launch: not connected after {self.server.mcp[1]:.0f} s ("
+                   + ", ".join(f"{n}={v}" for n, v in self.server.mcp[2].items()) + ").")
         lines = [f"# Note build test, {time.strftime('%Y-%m-%d %H:%M')}", "",
                  f"Outcome: exit {code}, {why}; written {self.written}, verified {self.verified}; "
                  f"{time.time() - self.t0:.0f} s wall; session {self.session}.", "",
                  f"Brief: {Path(self.a.brief).resolve() if self.a.brief else 'write ' + str(self.a.write)}; "
-                 f"project folder {self.a.cwd}; agent {self.a.agent}.", "",
+                 f"project folder {self.a.cwd}; agent {self.a.agent}.", mcp, "",
                  "## Providers used", "", "| Model | Start | End | Steps | Tokens | Cost USD | Ended because |",
                  "| --- | --- | --- | --- | --- | --- | --- |"]
         lines += [f"| {s['model']} | {hm(s['start'])} | {hm(s['end'] or time.time())} | {s['steps']} | {s['tokens']} | "

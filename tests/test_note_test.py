@@ -1,4 +1,9 @@
+import base64
 import importlib.util
+import json
+import threading
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 _p = Path(__file__).resolve().parents[1] / "skills" / "evernote" / "scripts" / "note_test.py"
@@ -151,6 +156,99 @@ def test_model_replaces_the_provider_chain_in_order() -> None:
 
 def test_without_model_the_chain_is_providers() -> None:
     a = type("A", (), {"model": None, "start": nt.PROVIDERS[0], "variant": "high"})()
-    assert nt.provider_chain(a) == ["opencode-go/deepseek-v4.1-flash#high", "deepseek/deepseek-flash#high"]
+    assert nt.provider_chain(a) == ["opencode/deepseek-v4.1-flash-free#high",
+                                    "opencode-go/deepseek-v4.1-flash#high",
+                                    "deepseek/deepseek-flash#high"]
     a = type("A", (), {"model": None, "start": nt.PROVIDERS[1], "variant": "low"})()
-    assert nt.provider_chain(a) == ["deepseek/deepseek-flash#low"]
+    assert nt.provider_chain(a) == ["opencode-go/deepseek-v4.1-flash#low", "deepseek/deepseek-flash#low"]
+
+
+def test_the_free_model_comes_first_and_costs_nothing() -> None:
+    # 2026-12-05: the OpenCode Go subscription ended and its probe answers 403 in 1 s; the free model answers in 3 s
+    assert nt.PROVIDERS[0].startswith("opencode/") and "-free" in nt.PROVIDERS[0]
+
+
+def test_an_ended_subscription_is_a_provider_error() -> None:
+    body = ('{"type":"provider.auth","message":"An active OpenCode Go subscription is required to use '
+            'OpenCode Go models.","status":403}')
+    assert nt.PROVIDER_ERROR.search(body)
+
+
+def _fake_mcp(answers):
+    """A local server that answers /api/mcp with `answers` in turn and the last one after that."""
+    seen = {"authorization": None, "path": None, "polls": 0}
+    lock = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            with lock:
+                body = answers[min(seen["polls"], len(answers) - 1)]
+                seen["polls"] += 1
+                seen["authorization"] = self.headers.get("Authorization")
+                seen["path"] = self.path
+            raw = json.dumps(body).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, seen
+
+
+def _server_at(tmp_path, srv):
+    s = nt.Server(str(tmp_path), {}, tmp_path / "e.jsonl", 0)
+    s.url = f"http://127.0.0.1:{srv.server_address[1]}"
+    return s
+
+
+def _mcp(items):
+    return {"location": {"directory": "/x"}, "data": items}
+
+
+def test_wait_mcp_waits_through_the_empty_first_answers(tmp_path) -> None:
+    # 2026-12-05: /api/mcp answered data: [] at 0.2 s and evernote connected at 1.2 s; the first request is what
+    # loads the project location, so one empty answer is normal
+    connected = _mcp([{"name": "evernote", "status": {"status": "connected"}, "integrationID": "mcp_1"},
+                      {"name": "notes", "status": {"status": "connected"}}])
+    srv, seen = _fake_mcp([_mcp([]), _mcp([]), connected])
+    try:
+        s = _server_at(tmp_path, srv)
+        ok, secs, status = s.wait_mcp(cap=10, every=0.05)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert ok and secs > 0 and status == {"evernote": "connected"}
+    assert seen["authorization"] == "Basic " + base64.b64encode(f"opencode:{s.password}".encode()).decode()
+    assert "location%5Bdirectory%5D=" in seen["path"]
+    assert urllib.parse.quote(str(tmp_path), safe="") in seen["path"]
+
+
+def test_wait_mcp_gives_up_at_the_cap(tmp_path) -> None:
+    failed = _mcp([{"name": "evernote", "status": {"status": "failed"}}])
+    srv, _ = _fake_mcp([failed])
+    try:
+        s = _server_at(tmp_path, srv)
+        ok, secs, status = s.wait_mcp(cap=1, every=0.1)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert ok is False and status == {"evernote": "failed"}
+    assert 1 <= secs < 3
+
+
+def test_wait_mcp_calls_an_entry_it_never_sees_absent(tmp_path) -> None:
+    srv, _ = _fake_mcp([_mcp([])])
+    try:
+        s = _server_at(tmp_path, srv)
+        ok, secs, status = s.wait_mcp(cap=1, every=0.1)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert ok is False and status == {"evernote": "absent"} and secs < 3
+
