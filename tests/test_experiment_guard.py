@@ -66,3 +66,16 @@ def test_a_refused_batch_is_not_logged() -> None:
 def test_the_subscription_env_drops_the_keys_that_bill_per_call() -> None:
     env = {"ANTHROPIC_API_KEY": "x", "ANTHROPIC_AUTH_TOKEN": "y", "HOME": "/h"}
     assert guard.subscription_env(env) == {"HOME": "/h"}
+
+
+def test_the_read_only_args_give_the_reply_read_tools_and_no_bypass() -> None:
+    args = guard.CLAUDE_READ_ONLY_ARGS
+    assert "--restricted" in args and "--strict-mcp-config" in args
+    assert args[args.index("--tools") + 1] == "Read,Grep,Glob"
+    assert args[args.index("--permission-mode") + 1] == "dontAsk"
+    assert "bypassPermissions" not in args
+
+
+def test_a_captured_request_with_a_connector_tool_is_caught() -> None:
+    assert guard.tools_beyond_read(["Read", "Grep", "Glob", "DeferredToolPlaceholder"]) == []
+    assert guard.tools_beyond_read(["Read", "ToolSearch", "mcp__gmail__send"]) == ["ToolSearch", "mcp__gmail__send"]
