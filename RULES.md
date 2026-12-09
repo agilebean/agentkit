@@ -3204,11 +3204,15 @@ Merged into rule 3 on 2026-11-25.
 
 When the user explains a past event and attaches a generalization to it — "so as a rule of thumb …", "that's what you must remember", "which means in general" — the generalization is why the story was told. Do not treat the story as background for the decision at hand: write the rule, in the user's own terms, into the domain's memory file in the same turn, and put the dated observation that produced it beside it so the rule carries its evidence. The event (the price, the reading, the date) is context for the rule, never a substitute for it.
 
+The same holds for a breakthrough or an insight he reports about a session, even when a question rides with it ("i had a breakthrough with yesterday's swim ... should i go for 2x500 or a straight 800?"). The report is a Record (socrates query type): before the question is answered, his words go in, in the same turn, to the domain's memory file and to the note that holds the domain's insights, for swim the Insights table (Date, WHAT, WHY, newest row on top) of "My Swim Training". A report with no word "record" in it is still the thing to store, and the question beside it is answered after. The question's options are read from his words: two options he joins as a sequence stay one path ("2x500 and then a straight 1000 m"), and the other option he names is the second path, never a step the record suggests between them.
+
 Failure mode, 2026-10-07: told that the Hotel Meridian Osaka week had jumped from €727 to €964, the agent recorded the booking and the price move and did not record the rule the user was teaching — that the best hotel price can be got exactly 2 months before the travel date, with at most 1-2 days of contingency. The user: "why i told you about the price hike is that it is about 8w 2d before the travel date. so as a rule of thumb, the best hotel price can be get exactly 2m before with max 1-2d contingency. THAT is what you must remember!"
 
 Neighbours: rules 22, 118 and 174.
 
-Evidence: the entry "Evidence for rule 120" in socrates `agent/failures.md`.
+Failure, 2026-12-09: the swim breakthrough of 2026-12-08 was answered and not recorded, and his two options were merged into one ladder; he named the Insights table himself (failure 301).
+
+Evidence: the entry "Evidence for rule 120" and failure 301 in socrates `agent/failures.md`.
 
 ### 121. A source read for extraction is read to its end: every message, row and month in it
 
