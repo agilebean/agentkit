@@ -48,6 +48,10 @@ ln -sfn "$AGENTKIT/AGENTS.md" "$OPENCODE_HOME/agents/agentkit.md"
 ln -sfn "$AGENTKIT/gemini/GEMINI.md" "$GEMINI_HOME/GEMINI.md"
 link_dir "$AGENTS_HOME/skills" "$GEMINI_HOME/config/skills"
 
+# MCP servers: opencode.jsonc's "mcp" block is the one list, and Claude Code
+# gets each server under the same name.
+OPENCODE_HOME="$OPENCODE_HOME" python3 "$AGENTKIT/scripts/sync_mcp_claude_code.py"
+
 # Project stubs: AGENTS.md and the agent named after the repo. agentkit itself
 # needs none, since ~/.claude/CLAUDE.md already imports its AGENTS.md. A
 # CLAUDE.md without the stub marker is someone's own file and is left alone.
