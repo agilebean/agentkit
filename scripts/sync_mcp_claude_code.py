@@ -3,11 +3,12 @@
 
 The "mcp" block of ~/.config/opencode/opencode.jsonc is the one list of MCP
 servers. Each server that is switched on is registered in Claude Code at user scope under
-the same name, so a Claude Code session reaches the same tools as opencode
-(the Evernote MCP above all). A server Claude Code already has is left alone.
-Each harness keeps its own OAuth sign-in: after a remote server is added, it is
-authenticated once in Claude Code (`/mcp` in the claude CLI, or the
-connector's Authenticate button in the desktop app).
+the same name, so a Claude Code session reaches the same tools as opencode.
+A server Claude Code already has is left alone, and so is a remote server whose
+URL a claude.ai connector already serves: the Evernote connector Chaehan
+approved on 2026-12-10 is the same https://mcp.evernote.com/mcp, signed in
+once for Claude Code and claude.ai. A server added here is signed in once in
+Claude Code (`/mcp`).
 
 Idempotent; link_claude_code.sh calls it. Override the file with OPENCODE_HOME.
 """
@@ -43,8 +44,13 @@ def main():
     if not os.path.isfile(path) or not shutil.which("claude"):
         print("mcp:      skipped (no opencode.jsonc or no claude CLI)")
         return 0
+    listed = subprocess.run(["claude", "mcp", "list"], capture_output=True, text=True).stdout
+    connector_urls = set(re.findall(r"^claude\.ai [^:]+: (\S+)", listed, flags=re.M))
     for name, server in opencode_servers(path).items():
         if server.get("enabled") is False:
+            continue
+        if server.get("url") in connector_urls:
+            print(f"mcp:      {name} served by a claude.ai connector")
             continue
         known = subprocess.run(["claude", "mcp", "get", name], capture_output=True)
         if known.returncode == 0:

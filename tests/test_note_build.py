@@ -888,6 +888,30 @@ def test_a_section_edited_since_or_holding_an_image_is_refused(tmp_path, monkeyp
     assert "holds an image" in nb.plan_write(d, {}, {"structuredContent": {"content": img}})["error"]
 
 
+@needs_socrates
+def test_claude_code_plans_a_section_write_and_verifies_it_from_saved_reads(tmp_path, monkeypatch, capsys) -> None:
+    """Claude Code has no execute call: plan and done read the get_note results it saved to files (2026-12-10)."""
+    import json as _json
+    base = WITH_HIS.replace(HIS, "You wrote this after the test.\n\n- Went better than expected.")
+    d = _section_build(tmp_path, monkeypatch, base)
+    raw = nb.enml_module().markdown_to_enml(base)
+    before = tmp_path / "before.txt"
+    before.write_text(_json.dumps({"id": "g-1", "title": "t", "content": raw}), encoding="utf-8")
+    capsys.readouterr()
+    assert nb.main(["plan", str(d), "--before", str(before)]) == 0
+    assert "edit_note" in capsys.readouterr().out
+    find = (d / "plan_find.enml").read_text(encoding="utf-8")
+    content = (d / "plan_content.enml").read_text(encoding="utf-8")
+    assert find.startswith("<h2>Your feedback</h2>") and "Went better" in content
+    after = tmp_path / "after.txt"
+    after.write_text(_json.dumps({"id": "g-1", "title": "t", "content": raw.replace(find, content)}), encoding="utf-8")
+    assert nb.main(["done", str(d), "--after", str(after)]) == 0
+    assert "PASS: the section reads back" in capsys.readouterr().out
+    bad = tmp_path / "bad.txt"
+    bad.write_text(_json.dumps({"id": "g-1", "content": raw.replace(find, content).replace("Next test", "Later")}),
+                   encoding="utf-8")
+    assert nb.main(["done", str(d), "--after", str(bad)]) == 1
+
 def test_a_date_note_keeps_her_as_subject_through_the_read_back(tmp_path, monkeypatch) -> None:
     """--person reaches the gate at init and again when the read-back is verified (2026-11-12)."""
     monkeypatch.setenv("NOTE_GATE_STAMPS", str(tmp_path / "stamps"))

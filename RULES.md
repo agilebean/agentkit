@@ -2444,7 +2444,12 @@ loads onto the machine.
   and `scripts/experiment_guard.py` refuses anything else (Chaehan, 2026-12-05:
   "remember that if you do any experiments they should not be continuous and
   not use a direct api but only a subscription"). That night cost 2.4 times
-  everything opencode had used since 2026-08-06.
+  everything opencode had used since 2026-08-06. Chaehan's leave to use a
+  billed key for one study lifts only the subscription condition: the 20-call
+  batches, the 60 calls a day and the stated money stay, and the cases are the
+  few the story is accepted on (Chaehan, 2026-12-10: "how can you burn 7$ if I
+  restricted it to the most important samples which should burn no more than
+  1$??", after 3103 calls in 11 runs of 150 to 380 calls each).
 - **Weight budget per call.** One browser page carries at most one slide at the
   render scale (960x540 CSS px, device scale 2 gives 1920x1080 px). Never build
   a contact sheet from full-size renders: render each page small and downscale
@@ -5074,6 +5079,16 @@ get his confirmation before implementing. A constant, floor or filter coupled
 to something you removed is flagged with the question whether to re-peg it or
 drop it; it is never deleted silently because it "is no longer needed".
 
+The minimum incision bounds what a fix adds as well as what it moves. Each
+instruction, output field, config key or file a fix adds answers a failure
+measured on its named case, and a later attempt replaces the earlier one,
+which leaves the fix. In a model prompt every added output field is
+latency before the first spoken word, and every added instruction is a new
+source of false positives (Chaehan, 2026-12-10: "don't mindlessly add more
+complexity as this always adds latency and more false positives"). Before
+finishing, list what the fix added and drop each item that no measured failure
+asked for.
+
 Neighbours: rules 56, 136 and 142.
 
 Evidence: the entry "Evidence for rule 220" in socrates `agent/failures.md`.
@@ -5939,7 +5954,7 @@ Evidence: the entry "Evidence for rule 256" in socrates `agent/failures.md`.
 
 Every agent reads one config, whichever harness runs it (Claude Code, opencode, OpenChamber, Codex, Gemini, Antigravity) and whichever provider serves its model (Anthropic, DeepSeek, OpenAI, Google). Each instruction, skill, command and check has one home: a rule every agent follows goes into `agentkit/RULES.md`, a core step into `agentkit/AGENTS.md`, one project's workflow into that repo's `.opencode/agents/<name>.md` or its `AGENTS.md`, a procedure that recurs into a skill, the specifics of a one-time task into the project's memory file for its domain, where only a question in that domain reads them, a trigger into a command, and the logic of a check or a hook into a script in `agentkit/scripts/`. A rule that would hold for any agent is never written into a project agent such as Socrates; the project file keeps only its own workflow and points to the rule by number.
 
-A harness reaches that home by the route it supports, and the route adds nothing of its own: a symlink (`~/.claude/skills`, `~/.config/opencode/commands`, `~/.config/opencode/AGENTS.md`), an `@` import stub (each CLAUDE.md, and `agentkit/gemini/GEMINI.md`, which `~/.gemini/GEMINI.md` links to for Antigravity and Gemini), or a trigger that calls the shared script. The MCP servers are one list too: the `mcp` block of `~/.config/opencode/opencode.jsonc`, which `scripts/sync_mcp_claude_code.py` (called by `link_claude_code.sh`) registers in Claude Code under the same names, and each harness then signs in to a remote server once on its own. A tool that one harness lacks is fixed by that sync, never by a second route to the same service such as a claude.ai connector. A harness's own file is limited to what that harness alone reads and the home cannot say for it: its permissions, its model and provider choice, its sandbox and its interface. A rule found in a harness's own rule folder (a `.cursor/rules/` folder, an opencode agent file that is no link, such as the `agents/general.md` removed on 2026-11-29) is a second copy that drifts from the home. It moves into the home and leaves a link or an import behind in the turn it is found, and when its content conflicts with the home, the conflict goes to Chaehan first (core 6); on 2026-11-29 he settled such conflicts for good: agentkit wins. Cursor gets no route: Chaehan does not use it, and its rules, commands and skills were removed on 2026-11-29.
+A harness reaches that home by the route it supports, and the route adds nothing of its own: a symlink (`~/.claude/skills`, `~/.config/opencode/commands`, `~/.config/opencode/AGENTS.md`), an `@` import stub (each CLAUDE.md, and `agentkit/gemini/GEMINI.md`, which `~/.gemini/GEMINI.md` links to for Antigravity and Gemini), or a trigger that calls the shared script. The MCP servers are one list too: the `mcp` block of `~/.config/opencode/opencode.jsonc`. `scripts/sync_mcp_claude_code.py` (called by `link_claude_code.sh`) registers each of them in Claude Code under the same name, unless a claude.ai connector already serves the same URL, as the Evernote connector does since 2026-12-10; each harness signs in to a remote server once. A tool that one harness lacks is fixed by that sync or by connecting the same server, never by a different server for the same service. A harness's own file is limited to what that harness alone reads and the home cannot say for it: its permissions, its model and provider choice, its sandbox and its interface. A rule found in a harness's own rule folder (a `.cursor/rules/` folder, an opencode agent file that is no link, such as the `agents/general.md` removed on 2026-11-29) is a second copy that drifts from the home. It moves into the home and leaves a link or an import behind in the turn it is found, and when its content conflicts with the home, the conflict goes to Chaehan first (core 6); on 2026-11-29 he settled such conflicts for good: agentkit wins. Cursor gets no route: Chaehan does not use it, and its rules, commands and skills were removed on 2026-11-29.
 
 Claude Code and opencode are two callers of one program, never two programs. Neither loads the other's hooks or plugins, so a behaviour both need gets one trigger per harness, and the trigger is limited to what needs that harness's API: the event it listens for, the read of the session, the send of the result. Every decision (what is read, what is left alone, the check, the retry, the log) lives once, in the shared script both triggers call. A report of a new trigger names it as a caller of the shared code ("opencode now calls the same gate"), so the reader never takes it for a second copy.
 

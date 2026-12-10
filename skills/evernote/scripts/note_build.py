@@ -1238,7 +1238,8 @@ def cmd_next(a) -> int:
 # Every read and write goes through the Evernote MCP (Chaehan, 2026-11-07: "only use the evernote mcp not
 # cli! the cli is buggy"). The script cannot call the MCP; the agent in opencode can. So a command prints
 # JavaScript for ONE execute call, and a local bridge on 127.0.0.1 hands that call its data and checks
-# what comes back. Claude Code reaches it by launching opencode with note_test.py.
+# what comes back. Claude Code writes a section with plan and done (below), and a whole note through opencode
+# with note_test.py.
 
 EXECUTE_INIT = """const n = await tools.evernote.get_note({ noteId: "GUID" });
 return await (await fetch("http://127.0.0.1:PORT/init", { method: "POST", body: JSON.stringify(n) })).text();"""
@@ -1788,6 +1789,54 @@ def cmd_verify(a) -> int:
     return 1 if fails else 0
 
 
+# ---- the Claude Code route ----------------------------------------------------------
+# Claude Code calls the Evernote MCP tools one at a time and has no execute call, so it cannot run the bridge's
+# JavaScript. It saves a get_note result too large to show into a file, and these two commands read that file:
+# plan writes the one edit_note call of a section write (init --as-is --replace-section) to two files, and done
+# verifies the read-back as the bridge's /done does. A whole-note write stays with the execute route.
+
+def socrates_python() -> None:
+    """Run again under the socrates environment when the ENML converter cannot load its packages here."""
+    try:
+        enml_module()
+    except ImportError:
+        env_py = Path.home() / "Software" / "miniforge3" / "envs" / "socrates" / "bin" / "python"
+        if env_py.exists() and Path(sys.executable).resolve() != env_py.resolve():
+            os.execv(str(env_py), [str(env_py), str(HERE), *sys.argv[1:]])
+        raise
+
+
+def cmd_plan(a) -> int:
+    """Write the find and the content of a section's edit_note call, from a saved get_note result."""
+    socrates_python()
+    d = Path(a.dir).resolve()
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    if not meta.get("replace_section"):
+        print("plan writes one section (init --as-is --replace-section); a whole note is written with write")
+        return 1
+    plan = plan_write(d, {}, Path(a.before).read_text(encoding="utf-8"))
+    if plan.get("error"):
+        print("REFUSED: " + plan["error"] + " Do not change the note any other way: report this line.")
+        return 1
+    (d / "plan_find.enml").write_text(plan["find"], encoding="utf-8")
+    (d / "plan_content.enml").write_text(plan["content"], encoding="utf-8")
+    print(f"Call edit_note once: noteId {meta['guid']}, mode replace, find = the whole text of {d / 'plan_find.enml'} "
+          f"({len(plan['find'])} characters), content = the whole text of {d / 'plan_content.enml'} "
+          f"({len(plan['content'])} characters), each copied exactly. Then call get_note on the note and run: "
+          f"python3 {HERE} done {d} --after <the file the read was saved to>")
+    return 0
+
+
+def cmd_done(a) -> int:
+    """Verify a section write from a saved get_note result, as the bridge's /done does."""
+    socrates_python()
+    d = Path(a.dir).resolve()
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    result = done_write(d, meta["guid"], Path(a.after).read_text(encoding="utf-8"))
+    print(result)
+    return 1 if "VERIFY FAILED" in result else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1828,12 +1877,18 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("dir")
     w = sub.add_parser("write")
     w.add_argument("dir")
+    pl = sub.add_parser("plan", help="Claude Code: the edit_note call of a section write, from a saved get_note")
+    pl.add_argument("dir")
+    pl.add_argument("--before", required=True, help="the file holding the note's get_note result")
+    dn = sub.add_parser("done", help="Claude Code: verify a section write from a saved get_note result")
+    dn.add_argument("dir")
+    dn.add_argument("--after", required=True, help="the file holding the get_note result after the edit")
     v = sub.add_parser("verify")
     v.add_argument("dir")
     v.add_argument("readback")
     a = ap.parse_args(argv)
     return {"init": cmd_init, "next": cmd_next, "write": cmd_write, "verify": cmd_verify, "link": cmd_link,
-            "extract": cmd_extract, "serve": cmd_serve}[a.cmd](a)
+            "extract": cmd_extract, "serve": cmd_serve, "plan": cmd_plan, "done": cmd_done}[a.cmd](a)
 
 
 if __name__ == "__main__":
