@@ -1846,11 +1846,29 @@ forbidden.
 - If the deciding constraint cannot be verified from a source that
   covers it, present the option as unverified with the constraint named,
   or ask. Never present it as a fix.
+- An offer from the other side of a dispute is checked against what
+  that side gets in return. A refund or price below the claim is paid to
+  end the dispute, so a reply that takes the money and keeps the claim (a
+  partial payment without settling, a deadline with an agency as the
+  threat) removes the reason the offer was made and is no option. The
+  choice is the offer as final against the claim's route, each in money:
+  the route's odds times the difference, against what the route can lose.
+  When the offer was withdrawn in anger, the reply never announces that
+  the user accepts it: it asks whether the spirit of the first offer can
+  extend to now, so returning to it is the other person's own decision.
+  It credits the offer's intent, gives as its one reason what both sides
+  save by ending it, and never argues the claim, names the reversal or
+  threatens.
 
 Instruction basis: on 2026-09-17 the Seoul 50 m pool suggestion was
 rejected: "I had already checked there 50m pools in Seoul. Olympic pool
 is terrible as people are super slow and wait for each lane as
 overtaking is forbidden."
+On 2026-12-16 a refund offer of 50%, which the record tied to leaving
+the service, had been answered on the agent's advice by taking it as a
+partial payment with a deadline for the rest, and the company withdrew
+it: "i think you advised me wrong and the last message backfired"
+(failure 305).
 
 Neighbours: rules 177, 230 and 247.
 
