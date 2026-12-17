@@ -3131,6 +3131,7 @@ Text written as the user's own words - a script he will speak, an announcement, 
 
 - **Provenance.** Every instruction to another person (what students do, what a recipient must do), every number, every procedure traces to something the user supplied or approved. A slot he left empty stays empty or is marked to fill; the genre's plausible completion ("stand up, look at the wall" for a classroom silent minute) is fabrication even when it reads naturally. The review question is "which of these words came from him", never "does this read right": invented text is fluent by construction, so fluency cannot be the check. The same holds for what a step leads to: an instruction the user never gave ("never write above someone else's line" in a brainwriting round) and a consequence nobody stated (a vote "that one is tonight's journal entry", the strongest improvement "into your journal - the essay is built from the journal") are fabrications even when the method would allow them, and a deliverable the syllabus already defines (the essay's word count, its due date, its being personal writing) is not restated in a session's wrapup.
 - **Audience value.** A spoken line carries something for its listeners. In a session script that is the students' learning experience: recitals of a schedule they can read elsewhere, rhetorical contrasts, and restatements of another artifact are cut. The sheet card keeps the plan; the speech keeps the value.
+- **Register.** A message Chaehan types to someone sounds like his own messages to them. His Korean, learned from age 22, is plain and short in KakaoTalk: before a draft, read his sent messages to that person (the chat export in the person's Affinity folder on Drive) or, without one, his messages to others in that language, and take his line length, how he names the person, and the phrases he has used. A written-language phrase he never uses ("나한테 의미가 커", "너라는 사람") turns the message into a letter from someone else. His own non-standard forms (다행야, 잘 되길 바래) stay, and his typos are never imitated.
 
 When a spec lives in several carriers (a script, a sheet, a design row, a syllabus) and one carrier shows a value the others contradict, ask which stands; the change is then swept through every carrier in the same pass. A repair that lands in one artifact and not its siblings comes back as the same complaint.
 
@@ -3138,9 +3139,11 @@ What Chaehan said about a text passes the same provenance check, with its scope 
 
 Stated 2026-10-04: "why do you make up things? ... this is totally wrong, they will keep sitting, close their eyes" and "you must think what i say as the instructor which is of value to students learning experience."
 
+Stated 2026-12-18, of a Korean reply drafted for a partner who had ended the relationship: "your reply sounds like a letter, not like me. read my kakaotalk chat with her to learn my style which is not pure korean as i learned it late at 22."
+
 Neighbours: rules 37 and 162.
 
-Evidence: failures 57 and 197, and the entry "Evidence for rule 111", in socrates `agent/failures.md`.
+Evidence: failures 57, 197 and 308, and the entry "Evidence for rule 111", in socrates `agent/failures.md`.
 
 ### 112. A submission record verifies the submission, never the delivery
 
