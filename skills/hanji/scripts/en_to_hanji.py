@@ -88,7 +88,7 @@ for (const title of titles) {{
   const r = {{ title }};
   try {{
     const s = await tools.evernote.search_notes({{ query: 'intitle:"' + title.replace(/"/g, "") + '"', maxResults: 50 }});
-    const hits = (s.hits || []).map(h => ({{ title: h.title, id: h.noteId }}));
+    const hits = (s.results || s.hits || []).map(h => ({{ title: h.title, id: h.noteId }}));
     let exact = hits.filter(h => norm(h.title) === norm(title));
     if (!exact.length) {{
       const pre = hits.filter(h => norm(h.title).startsWith(norm(title)));
@@ -104,7 +104,7 @@ for (const title of titles) {{
       r.files = hashes.map(h => ({{ hash: h, got: {{ downloadUrl: got[h] }} }}));
     }} else if (!exact.length) {{
       const s2 = await tools.evernote.search_notes({{ query: title, maxResults: 8 }});
-      r.near = (s2.hits || []).map(h => h.title);
+      r.near = (s2.results || s2.hits || []).map(h => h.title);
     }}
   }} catch (e) {{ r.error = String((e && e.message) || e); }}
   notes.push(r);

@@ -1245,7 +1245,7 @@ EXECUTE_INIT = """const n = await tools.evernote.get_note({ noteId: "GUID" });
 return await (await fetch("http://127.0.0.1:PORT/init", { method: "POST", body: JSON.stringify(n) })).text();"""
 
 EXECUTE_LINK = """const r = await tools.evernote.search_notes({ query: WORDS, maxResults: N });
-return (r.hits || []).map(h => "[" + h.title + "](evernote:///view/39d2f74/s365/" + h.noteId + "/" + h.noteId + "/)").join("\\n") || "no note found; try fewer or other words";"""
+return (r.results || r.hits || []).map(h => "[" + h.title + "](evernote:///view/39d2f74/s365/" + h.noteId + "/" + h.noteId + "/)").join("\\n") || "no note found; try fewer or other words";"""
 
 EXECUTE_WRITE = """// note-gate:STAMP
 const B = "http://127.0.0.1:PORT";
@@ -1260,13 +1260,13 @@ if (!id) {
   let opts = { title: job.title };
   if (job.notebook) {
     const r = await tools.evernote.search_notebooks({ query: job.notebook, maxResults: 20 });
-    const hit = (r.hits || []).find(h => h.label === job.notebook);
+    const hit = (r.results || r.hits || []).find(h => h.label === job.notebook);
     if (!hit) return "REFUSED: no notebook named " + job.notebook;
     opts.notebookId = hit.notebookId;
   }
   // A second note with the same title is a duplicate (RULES.md 31): update that note instead.
   const same = await tools.evernote.search_notes({ query: 'intitle:"' + job.title + '"', maxResults: 10 });
-  const dup = (same.hits || []).find(h => h.title === job.title);
+  const dup = (same.results || same.hits || []).find(h => h.title === job.title);
   if (dup) return "REFUSED: a note titled " + job.title + " exists already (" + dup.noteId + "): update it with init --guid, or choose another title.";
   const made = await tools.evernote.create_note(opts);
   id = JSON.stringify(made).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)[0];
