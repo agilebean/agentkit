@@ -2202,7 +2202,7 @@ Evidence: failures 68, 120, 150 and 233, and the entry "Evidence for rule 62", i
 
 When information has a time series (test results, prices, rates, measurements, statuses, documents), the latest observation is the basis for any analysis or decision. Order the vintages by date, take the newest, and never use an older one without saying so. Do not pick by convenience and do not average across vintages. This is the user's standing rule, stated 2026-09-21 and marked non-negotiable: "always the latest! you must apply common sense." It applies to every decision under uncertainty.
 
-A plan, format or schedule the record states is an older observation of what Chaehan does once dated sessions or events of its kind follow it: the newest dated session decides, and a format line it contradicts is history. The test, before a stated format enters advice: read the newest dated session of that kind and check that it matches.
+A plan, format or schedule the record states is an older observation of what Chaehan does once dated sessions or events of its kind follow it: the newest dated sessions decide, and a format line they contradict is history. What they decide is the class they share, never the numbers of one session: the record states the range the sessions span and the limits Chaehan names (a distance range, a most, a least), with single sessions only as examples, and a limit the sessions leave open is asked (core standard 6). The test, before a stated format enters advice or a record: read the newest dated sessions of that kind, check that the format matches them, and check that a session of that kind other than the newest also fits the line's wording.
 
 A dated series is history: when a new observation arrives, append it. Older entries are never rewritten to match the new state, and the agent never proposes to. A table with one dated row per update is a log, not a current-state record; read it as a series, where the newest row is current and the older rows record the past.
 
@@ -2212,7 +2212,7 @@ Failure mode: an older vintage used while a newer one sits in the same data.
 
 Neighbours: rules 15 and 165.
 
-Evidence: failures 169 and 306, and the entry "Evidence for rule 63", in socrates `agent/failures.md`.
+Evidence: failures 169, 306 and 309, and the entry "Evidence for rule 63", in socrates `agent/failures.md`.
 
 ### 64. A slide's title lives in the deck's title element, never as a line of body text
 
