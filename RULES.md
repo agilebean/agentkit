@@ -1437,8 +1437,14 @@ The same holds for every request about the user's life, research or not: a
 list of open jobs, a status, a plan, advice. The load is scoped, never the
 whole of memory: once the domains the request touches are clear, the memory
 index names their files and only those are read, by section. A note's
-markers, a CSV or an open-items list are views of the record and never stand
-in for it. Failure 271: asked "what jobs can still be done?", the agent read
+markers, a CSV, an open-items list or a list that an earlier reply in the
+conversation built are views of the record and never stand in for it: a list
+of what Chaehan takes or holds (his medicines, his kit) is read from the
+memory file and the topic's notes, every section of them that names the
+things listed. Failure 311: asked which cold medicines to continue, the agent
+went through the six an earlier reply had ranked and left out the manuka honey
+that the kit note and an earlier episode in `memory/health.md` held.
+Failure 271: asked "what jobs can still be done?", the agent read
 the itinerary CSV and missed the rebooking of the Melbourne to Osaka flight
 that `memory/travel.md` held. Chaehan, 2026-11-29: "generally all requests
 for research, knowledge related to my life should always read my life
@@ -1466,7 +1472,7 @@ past injection, prescription, result or instruction was written.
 
 Neighbours: rules 38, 118 and 124.
 
-Evidence: failures 199 and 271, and the entry "Evidence for rule 35", in socrates `agent/failures.md`.
+Evidence: failures 199, 271 and 311, and the entry "Evidence for rule 35", in socrates `agent/failures.md`.
 
 ### 36. Third-party asks start at the smallest footprint
 
