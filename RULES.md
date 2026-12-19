@@ -202,7 +202,7 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 
 4. **Voice.** Hedging, enthusiasm, apology, talk about the writer or the message, commentary about sources or your own process ("the label says", "the research shows"), and formulas at the start or the end. Test: delete it. A fact it carried goes into a plain sentence. If it carried no fact, the sentence goes.
 
-5. **Layout.** Headings, bold labels such as "Status:", bullet lists or tables where the content is one or two sentences, and dashes used as punctuation. Test: if the content is one step, write it as one plain paragraph. If it has several steps (what was seen, why it happened, what it changes), give each step its own paragraph, in that order. Emphasis is markdown (`**bold**`, `*italic*`), never Unicode math-bold, math-italic or any other font-variant codepoint (`𝒃𝒐𝒍𝒅`): those glyphs break search, copy and screen readers.
+5. **Layout.** Headings, bold labels such as "Status:", bullet lists or tables where the content is one or two sentences, and dashes used as punctuation. Test: if the content is one step, write it as one plain paragraph. If it has several steps (what was seen, why it happened, what it changes), give each step its own paragraph, in that order. Emphasis is markdown (`**bold**`, `*italic*`), never Unicode math-bold, math-italic or any other font-variant codepoint (`𝒃𝒐𝒍𝒅`): those glyphs break search, copy and screen readers. A side-by-side comparison gives each compared thing its own column and fills that column in every row, so no row leaves one of them out (Chaehan, 2026-12-12, on a table of stages that showed one of two hormones and left the other out of a row: "that is the issue you fail to understand when i said side by side explanation").
 
 6. **Names.** A name a person reads or says separates its words with a space, or with the dash a skill folder or a file name already uses: `foyer-claim`, never `foyer_claim`. An underscore is a dash to the eye and cannot be said aloud. A name that is a slash command keeps exactly the command's spelling and nothing else. Test: say the name aloud; when the words do not come out, it is rewritten. A name given without a dash is a request to take the dash out, not to swap in another separator (Chaehan, 2026-11-28: "can't you see that underscore is the same as dash from a human perspective and common sense? also, if the skill name is not the slash command then leave the dashes but no underscores").
 
@@ -214,7 +214,7 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 - One object per paragraph: name it once, with its number or name, in the paragraph's first sentence; later sentences refer back to it.
 - Warmth and dry humour stay only where the meaning is immediate. A clever line that needs decoding is rewritten.
 
-**Thirty-eight kinds, by name.** Each is a detector: when a sentence has the feature, apply its fix.
+**Thirty-nine kinds, by name.** Each is a detector: when a sentence has the feature, apply its fix.
 
 - **Stand-in phrase**, one that names no object ("that ends it"): name the object, the operation and the result.
 - **Telegraphic fragment**, a line with no verb, or a verb cut to its auxiliary ("she had wanted to ask and had not"): write a full sentence.
@@ -254,6 +254,7 @@ Anything Chaehan or another reader will read or hear is understood on the first 
 - **A question that travels** ("the question goes to the clinic visit"): write what is unclear and what the reader did because of it: "it is unclear whether the clinic takes walk-ins, so you have not booked it".
 - **The agent's own history in a note** ("I said earlier ...", "That was wrong"): a note states what is true now; the correction of an earlier answer belongs in the chat.
 - **A goal the session cannot deliver** ("can name every classmate's skill and strength" in one session): write a goal the session's time allows and the reader can show by its end.
+- **A number series with mixed references** ("falls 34% ... still 32% low at 24 hours"): state every value of the series against one named reference, in one form: "34% below the pre-run level right after, 32% below it at 24 hours, 20% below it at 48 hours". Test: for each percentage the reader can say what it is a percentage of, and no series mixes a change ("falls 34%") with a level ("32% low"). Chaehan, 2026-12-12: "what does 32% low mean when you refer to 34% fall, is that another 32% fall or the absolute level? this is very confusing language, note that! you must use language consistently".
 
 **Every wording correction becomes a check.** When Chaehan flags wording, do all four in the same turn:
 
@@ -272,7 +273,7 @@ Chaehan, 2026-11-08: "don't say save if you didn't save it as a file as the term
 
 Neighbours: rules 17, 19, 21 and 37.
 
-Evidence: failures 11, 24, 70, 90, 104, 105, 164, 165, 194, 208, 238 and 280, and the entries "Evidence for rule N" of rules 2 and 48, in socrates `agent/failures.md`.
+Evidence: failures 11, 24, 70, 90, 104, 105, 164, 165, 194, 208, 238, 280 and 304, and the entries "Evidence for rule N" of rules 2 and 48, in socrates `agent/failures.md`.
 
 ### 3. Commits: when to commit and push, what a commit holds, and how a fix joins it
 
@@ -1063,7 +1064,7 @@ bias hypothesis the user rejects is removed from the psych-observations
 file entirely, not defended or marked superseded — their "don't record"
 overrides any never-delete guideline.
 
-The same holds for an insight he gives to be recorded, not only for a pattern: his words go in as stated, with his own why. The agent adds no mechanism, consequence, caveat on his causal claim, or link to older entries; a missing why is asked with the question tool (rule 9), never supplied.
+The same holds for an insight he gives to be recorded, not only for a pattern: his words go in as stated, with his own why. The agent adds no mechanism, consequence, caveat on his causal claim, or link to older entries; a missing why is asked with the question tool (rule 9), never supplied. The same holds for a rating or verdict he gives (a CEO, a product, a place): it goes in with his words quoted, and a condition the agent reasons out of other news (a resignation, a pending event) is never written into his rating; when the agent thinks the news changes the rating, it asks him. On 2026-11-20 he wrote "ecxellent for nvidia and amd", and the record made Nvidia "good until a permanent CEO" because its CEO had resigned on 2026-11-12, which then scored Nvidia one point lower in two reviews (failure 310).
 
 Failure: on 2026-08-24 a "salience" psych observation was
 batch-confirmed, then rejected ("salience is a wrong hypothesis"); the
@@ -2467,6 +2468,17 @@ loads onto the machine.
   few the story is accepted on (Chaehan, 2026-12-10: "how can you burn 7$ if I
   restricted it to the most important samples which should burn no more than
   1$??", after 3103 calls in 11 runs of 150 to 380 calls each).
+  The agent's own processing counts in that cost: every agent call re-reads
+  the whole context, so a study costs its agent calls times the context size
+  besides the model calls it pays for, and the cost line states both (failure
+  303: while 11 replay runs made 3103 calls, 85 agent calls at a mean context
+  of 375k tokens re-read 32M tokens; Chaehan, 2026-12-11: "you don't consider
+  the cost of your processing yet in agent rules"). An iteration is one command
+  that runs a batch and prints only its headline, at most three agent calls
+  (edit, run, read the headline), and a report or a reply text enters the
+  context only for a case that failed. While a change is iterated, each case
+  gets one sample, since the first sample gave the five-sample verdict on 95%
+  to 97% of 620 replayed turns; the full sample count runs once, at acceptance.
 - **Weight budget per call.** One browser page carries at most one slide at the
   render scale (960x540 CSS px, device scale 2 gives 1920x1080 px). Never build
   a contact sheet from full-size renders: render each page small and downscale
