@@ -80,7 +80,7 @@ heading is named by its text alone, without its `#` marks: `"Log"`, not `"## Log
    mismatch exits 4 with the diff and the restore command
    `$P write <id> --file <backup>/note.md --allow-drop`.
 
-The output names `verified`, the new `sha` and the backup folder. `--dry-run`
+A `write` file starts with the note's title as its `# ` line: without that line Hanji takes the first heading as the title (2026-12-20, the kit note was titled "At the first itch or scratch" until a second write put the title line back). The output names `verified`, the new `sha` and the backup folder. `--dry-run`
 prints the steps and writes nothing; use it before a write that touches more than
 one note, and say what it will change.
 
