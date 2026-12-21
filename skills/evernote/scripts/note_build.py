@@ -896,6 +896,26 @@ def local_images(draft: str) -> tuple[list[dict], str, list[str]]:
     return imgs, "\n".join(keep).lstrip("\n"), errs
 
 
+def drop_title_h1(draft: str, title: str | None) -> str:
+    """The draft without a leading H1 that repeats the note's title: Evernote and Hanji show the title above the
+    body, so the same words as a first heading print the title twice (2026-12-19 Stock Review). Photo lines may
+    stand above it; an H1 with other words is content and stays."""
+    if not title:
+        return draft
+    lines = draft.split("\n")
+    for i, line in enumerate(lines):
+        if not line.strip() or LOCAL_IMAGE.match(line):
+            continue
+        m = re.match(r"^\s*#\s+(.+?)\s*#*\s*$", line)
+        if m and m.group(1).strip() == title.strip():
+            rest = lines[i + 1:]
+            while rest and not rest[0].strip():
+                rest = rest[1:]
+            return "\n".join(lines[:i] + rest)
+        break
+    return draft
+
+
 def verbatim_text(d: Path) -> str | None:
     """Chaehan's own words the note carries as he wrote them (init --verbatim), or None."""
     p = d / "verbatim.md"
@@ -1053,6 +1073,11 @@ def check_as_is(d: Path) -> int:
     """Run the gate on draft.md as it stands; on PASS stamp it and print the write command."""
     g = gate()
     draft = (d / "draft.md").read_text(encoding="utf-8")
+    title = json.loads((d / "meta.json").read_text(encoding="utf-8")).get("title")
+    stripped = drop_title_h1(draft, title)
+    if stripped != draft:  # the note's title is shown above the body: the draft keeps no heading that repeats it
+        draft = stripped
+        (d / "draft.md").write_text(draft, encoding="utf-8")
     _imgs, text, errs = local_images(draft)
     # The read-back is checked against this text; photo lines leave it, since their paths are no facts.
     (d / "original.md").write_text(text, encoding="utf-8")
@@ -1405,7 +1430,7 @@ def plan_write(d: Path, linked: dict, before) -> dict:
             errs.append(f"link {name!r} points at no note: find it with: python3 {HERE} link <words>")
         elif t != name:
             errs.append(f"link {name!r} must carry the note's exact title {t!r} (edits.tsv)")
-    content = inner(enml_module().markdown_to_enml(draft))
+    content = inner(enml_module().markdown_to_enml(draft, meta.get("title")))
     plan = {"content": content, "images": [{k: v for k, v in im.items() if k != "path"} for im in images]}
     if before is not None:
         old = find_enml(before)

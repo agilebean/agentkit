@@ -564,6 +564,25 @@ def test_a_draft_with_no_h2_heading_is_refused(tmp_path, monkeypatch, capsys) ->
     assert not (d / "original.md").read_text().startswith("## ")
 
 
+def test_a_first_heading_that_repeats_the_title_is_dropped_and_another_is_kept() -> None:
+    # 2026-12-19 Stock Review: the note showed its title and then the same words as a first heading.
+    t = "2026-11-10 Test"
+    assert nb.drop_title_h1(f"# {t}\n\n## Summary\n\n- a\n", t) == "## Summary\n\n- a\n"
+    assert nb.drop_title_h1(f"![x](</a b.png>)\n\n# {t}\n\n## Summary\n", t) == "![x](</a b.png>)\n\n## Summary\n"
+    assert nb.drop_title_h1("# Another heading\n\n## Summary\n", t) == "# Another heading\n\n## Summary\n"
+    assert nb.drop_title_h1("## Summary\n\n# " + t + "\n", t) == "## Summary\n\n# " + t + "\n"
+
+
+@needs_socrates
+def test_an_as_is_draft_with_the_title_as_its_first_heading_is_written_without_it(tmp_path, monkeypatch, capsys) -> None:
+    d, rc = _as_is(tmp_path, monkeypatch, "# 2026-11-10 Test\n\n" + AS_IS)
+    out = capsys.readouterr().out
+    assert rc == 0 and "PASS" in out, out
+    assert (d / "draft.md").read_text().startswith("## Takeaway")
+    plan = nb.plan_write(d, {}, None)
+    assert "error" not in plan and "<h1>" not in plan["content"] and plan["content"].startswith("<h2>Takeaway")
+
+
 @needs_socrates
 def test_a_text_written_elsewhere_is_gated_stamped_and_written_with_its_photos(tmp_path, monkeypatch, capsys) -> None:
     import hashlib
