@@ -1,6 +1,6 @@
 ---
 name: gmail-setup
-description: Send and read Gmail through agentkit (SMTP app password for sending, OAuth token for reading), including the separate KUBS mailbox chaehanso@korea.ac.kr, which "check my kubs email" means. Use when wiring up, sending with, debugging, or re-consenting Gmail access, or to confirm credentials work before running a script that reads or sends mail.
+description: Send and read Gmail through agentkit (SMTP app password for sending, OAuth token for reading), including the KUBS mailbox chaehanso@korea.ac.kr, which "check my kubs email" means, and the company mailbox chaehan.so@virtualfriend.chat, where every Search Console, Google Ads or virtualfriend.chat email arrives and which the Gmail connector cannot reach. Use when wiring up, sending with, debugging, or re-consenting Gmail access, or to confirm credentials work before running a script that reads or sends mail.
 ---
 
 # agentkit Gmail
