@@ -386,6 +386,11 @@ def test_a_table_without_an_h3_title_fails() -> None:
     assert not any(f.startswith("T17") for f in gate.check(titled, note=True, table_titles=True))
 
 
+def test_a_table_under_its_h2_title_passes() -> None:
+    draft = "## Bought once (AUD 177)\n\n| Item | AUD |\n| --- | --- |\n| Lamp | 1 |\n"
+    assert not any(f.startswith("T17") for f in gate.check(draft, note=True, table_titles=True))
+
+
 GOAL_LAYOUT = """## Takeaway
 
 - You decide where you live.

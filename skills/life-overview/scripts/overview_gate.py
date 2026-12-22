@@ -537,7 +537,7 @@ def _summary_subjects(md: str, extra: frozenset[str] = frozenset()) -> list[str]
 
 
 def _table_titles(md: str) -> list[str]:
-    """T17: every table carries an H3 title on the line above it (blank lines aside)."""
+    """T17: every table carries an H2 or H3 title on the line above it (blank lines aside)."""
     lines = md.splitlines()
     out = []
     for i, line in enumerate(lines):
@@ -546,8 +546,8 @@ def _table_titles(md: str) -> list[str]:
         j = i - 1
         while j >= 0 and not lines[j].strip():
             j -= 1
-        if j < 0 or not lines[j].startswith("### "):
-            out.append(f"T17 table without an H3 title above it: {line.strip()[:70]!r}")
+        if j < 0 or not (lines[j].startswith("### ") or lines[j].startswith("## ")):
+            out.append(f"T17 table without an H2 or H3 title above it: {line.strip()[:70]!r}")
     return out
 
 
