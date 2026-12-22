@@ -4954,9 +4954,11 @@ Neighbours: rules 66 and 93.
 
 Evidence: the entry "Evidence for rule 214" in socrates `agent/failures.md`.
 
-### 215. The term a section is about goes in its heading, and the section opens with one line
+### 215. The term a section is about goes in its heading, and a table section holds only its table
 
-A reader scans headings. He does not read a paragraph to find the thing he came for, and when the paragraph is long he does not read it at all. So the new term, the chosen cue, the decision the section exists for sits in the heading, and the first line under it is one sentence.
+A reader scans headings. He does not read a paragraph to find the thing he came for, and when the paragraph is long he does not read it at all. So the new term, the chosen cue, the decision the section exists for, the sum of a table sits in the heading ("Bought once (AUD 177)"). A prose section opens with one sentence under it.
+
+**Quality over quantity: what headings and tables say is said once.** A section that is a table holds the table and nothing else: no summary above the sections, no lead sentence, no second title over the table, no notes under it unless one changes what Chaehan does. When Chaehan asks for things in tables, the note is those tables. How a value was derived stays in the memory record. A template, a skill or a gate that asks for a line a table note does not need is wrong and gets fixed, never filled. Test: delete every sentence; when the headings and tables still tell Chaehan the same, the sentences stay deleted. Chaehan, 2026-12-22: "the whole content can just be condensed if you put the money (AUD 177) and (AUD 200) in the table headings. why don't you get this??? why do i have to emphasize quality over quantity?" (failure 317).
 
 Instruction basis, 2026-10-26, the swim drills section of "My Swim Training": the heading read "Warmup drills: left-roll right-up" while the cue Chaehan had just chosen sat inside a 60-word paragraph below the table. Chaehan: "how am i supposed to see my cue in this long paragraph ... the section header is: Warmup drills: left-roll right-up still doesn't contain the new cue!!! this is common sense, a human doesn't read a whole paragraph until see the important information, he doesn't read it at all. you could summarize this as: must feel the heavy water in the left arm and elbow. and put the cue into the section header!"
 
