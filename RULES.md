@@ -1730,6 +1730,13 @@ of rule 30: a named source is a referent to resolve, not prose to skim.
 
 Failure mode: an availability or licensing barrier assumed from a file's appearance instead of verified at the source.
 
+Whether an action can be undone is a claim of the same kind. A deletion, a
+cancellation or a transfer is called reversible or final only from the
+provider's own screen at that moment, its confirmation dialog first, never from
+what the agent remembers of the service. On 2026-12-22 the agent told Chaehan
+that Squarespace keeps a deleted website restorable for 30 days, and the delete
+dialog said "This can't be undone" (failure 319).
+
 The same discipline covers eligibility: who a provider will serve is read
 from the provider's own criteria and its own agreement, never inferred from a
 neighbouring legal status. A tax status, a residency concept or a regulatory
@@ -2150,6 +2157,12 @@ Shape the reply around the questions they are holding, in the order they hold th
 - **No invented vocabulary.** A term that needs explaining is the wrong term:
   "rewrite whatever sits at the top of the branch", not "amend semantics"; "what
   carries over between conversations", not "persistence".
+- A convention named as the reason explains nothing. An answer that names a
+  convention ("www points at Squarespace, because forwarding works that way")
+  leaves standing the contradiction the reader sees. Say what each party does
+  with the request in turn: "Squarespace holds no copy of the site; asked for
+  www, its redirect server only answers 'go to virtualfriend.chat', and Dorik
+  serves the page from there" (failure 320).
 - **Their decision is its own short section, asked as a question at the end.**
 - **Close with the missing check, placed at the moment it must run** ("read
   `git log -1` before amending"), so the next occurrence is prevented rather
@@ -3134,6 +3147,14 @@ everything the user just flagged.
   rejects it as a negation does: "stupidly create" means revert the file,
   "wrong rule" means never apply the rule again. Test: list each rejected file
   and rule before the next pass, and search its output for them.
+- An action and its fallback are taken in Chaehan's order. "Remove that
+  website, if not unlink it" names the action and the case for the fallback,
+  and the fallback runs only when the action is impossible. A caution in the
+  same message ("be cautious not to mess up things") asks for care in doing the
+  named action, never for a milder one. A risk Chaehan may not know is said in
+  one sentence before the action, and the choice stays with Chaehan. Test:
+  the action done is the first verb of the instruction, or the reply says why
+  that verb could not be done (failure 318).
 
 Stated 2026-10-03: "i already told you that you made decision by these current
 wordings! Why don't you get it but persist on that? you mustn't decide if it's
@@ -3141,7 +3162,7 @@ stay in charge or learning routines!!!!!"
 
 Neighbours: rules 114, 148 and 194.
 
-Evidence: failures 66 and 240, and the entry "Evidence for rule 110", in socrates `agent/failures.md`.
+Evidence: failures 66, 240 and 318, and the entry "Evidence for rule 110", in socrates `agent/failures.md`.
 
 ### 111. The user's voice carries only sourced content, and his spoken lines serve their audience
 
@@ -4253,6 +4274,13 @@ report's artifact list; it is not a question put to the user afterwards. The
 end-of-conversation knowledge prompt covers new facts and psychological
 observations; a documented system that just moved is not knowledge to ask about,
 it is the record catching up with the work.
+
+A recheck or open job that a memory entry records is read before any work on
+that system, and the work on it begins with that check. The entry of 2026-11-29 said
+`www.virtualfriend.chat` still served Squarespace's "Coming Soon" page and
+needed a recheck; three weeks later Search Console mailed about exactly that
+page, and the agent searched the codebase and asked nothing of the memory file
+(failure 314).
 
 Instruction basis: 2026-10-19, the E08 HTML deck.
 Chaehan: "update kubs this should be common sense!!!!"
