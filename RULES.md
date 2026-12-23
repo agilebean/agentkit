@@ -999,6 +999,8 @@ that cleared the other step.
 
 Chaehan works on several tasks at once and reads a reply hours after asking, so every reply is read cold and says inside itself what it is about. Each place, office, agency, form, law, abbreviation and foreign word is said by what it is the first time it stands in a reply, even when an earlier reply explained it, and each pointer back and each agreement or disagreement names its content. Parentheses are the way to do it where the sentence reads better with the gloss beside the name. The test is to read the reply as someone who has forgotten the whole conversation and mark every word you could not explain, and each mark gets a few words. A statute number is no explanation, so the sentence says what the law does for Chaehan. The sentence "I agree with you" fails and "I agree the lab test is overkill" passes. DeepSeek met every part of this in failure 294: a district name used bare three turns after its first mention, an agreement without its subject, and statute numbers and legal terms in Korean with no gloss. The sentence above ("each term Chaehan has not used said by what it does") was read as holding for the first mention in the conversation, and Chaehan reads each reply as a first mention. Chaehan, 2026-12-03: "the llm should know that from the human user perspective", "the prompt is long ago and i work in parallel and delayed, so i have long forgotten what i prompted", "the answer needs to contain what it agrees with", and "can be put in parentheses if flow is more readable".
 
+**A name used in another context has that context in parentheses.** Chaehan works in many projects and one name often exists in several of them: AGENTS.md, a constants file, a server, "Sprint 1", "the calendar". The bare name means the one Chaehan uses most, so a reply about another one writes its context behind the name every time, in the text, a table, a heading, a question and a button: "AGENTS.md (virtualfriend's own)". A link, a path or an earlier sentence does not replace it. Test: read each such name alone, as Chaehan would after a day in another project, and ask which thing it calls up. Chaehan, 2026-12-23: "if you use a thing in a different context you must indicate that context in parentheses" (failure 329).
+
 **A question about a process with several parts is answered inside the whole plan.** When Chaehan asks what the next filings are, how the steps relate, what the workflow or strategy is, or says he does not follow, or asks why one answer said one thing and a later one another, the reply opens with the matter as it stands, not the part the question touches: the goal, what is already done, each step ahead with what it is for and what it waits for, how the steps relate (which pushes the other side, which recovers the money, which needs another's result) and what was dropped. His question is then answered inside that plan, and a wrong earlier sentence is named with what is true and the whole plan given again, never only the link that changed. Failure 294: in the Agency claim filings each of five answers answered its own question (a list of filings, a defence of one filing, a call script, a website path), so Chaehan asked "i don't get it. why did you before say that i need to call the KCA? how does the internet registration differ from that call and process?"; the repair of the sentence that had flattened two steps into one gave three numbered steps and never said that the registered letter was out, which filing pushes the company and which recovers the money, or that court, the card chargeback and the Fair Trade Commission were dropped. Chaehan, 2026-12-03: "it fails to give me the big picture ie what is the overall strategy" and "which online filing and how they relate". The test on a draft is to read its first paragraph alone: it must tell a stranger what the matter is, where it stands and what comes next.
 
 **Every part of the question gets its own verdict, and a mechanism is not a
@@ -3924,6 +3926,14 @@ Where the failure message carries an instruction - create a new key, re-authoris
 
 Instruction basis: 2026-10-18, the OpenCode Go key expiry. Four hypotheses (a version mismatch between opencode servers, a key-switching mechanism retired by a release, the application window as the thrower of the tool error, one cause behind both symptoms) preceded the log line `~/.local/share/opencode/log/opencode.log` 121841, "This API key has expired. Create a new API key in OpenCode Console and replace it in your client or secret store. Signing in again will not renew this key.", which named the cause; and the tool-channel symptom of the same session was already recorded as failure 67 with its cause and its fix.
 
+A gap found by reading code is a hypothesis too, even when no symptom was reported.
+Before a change to a live system is proposed, three records say whether the gap
+does harm: the git history of the lines (why they have this form, and since when),
+the saved output of real use (what users got while the gap was there), and the log.
+A proposal names the harm with its count and dates. When the count is zero, the
+recommendation is to leave the lines alone, and a side effect is never called small
+before the cases it would touch are counted.
+
 The read also runs on a cadence, because a defect that only the log knows about
 never arrives as a symptom. Sweep the error stream for tracebacks and 5xx, count
 them by date, and read the newest by its own words. A 500 says the server
@@ -3939,7 +3949,7 @@ read is the failure, whatever the endpoint does with a well-formed request.
 
 Neighbours: rules 168, 169 and 170.
 
-Evidence: failures 67, 70 and 243 in socrates `agent/failures.md`.
+Evidence: failures 67, 70, 243 and 330 in socrates `agent/failures.md`.
 
 ### 168. Configuration paths come from the running process, never from an assumed filename
 
