@@ -5881,8 +5881,9 @@ rewritten. `agentkit/scripts/instruction_lint.py` flags a paragraph that
 asks for such an element with no empty case (I1), or writes the empty case as a sentence (I2); it runs on a skill, command or
 agent file whenever one is written. The empty case of a section, heading or field is its absence, never a sentence that says it is empty: a heading over "nothing came up" is a section read for nothing. A checker never demands an element the record can lack (a section, a count of quotes on a topic), since that demand forces filler. The test for a note: for each section, ask whether a record line holds its matter; when none does, the heading is gone.
 
-The model is fixed: DeepSeek through opencode, with the direct DeepSeek API as
-its fallback, does the work. A stronger model is never offered as an option;
+The model is fixed: DeepSeek through opencode does the work, on the free model
+and then on the OpenCode Go subscription, and Claude Haiku in Claude Code is its
+fallback (rule 262). A stronger model is never offered as an option;
 when DeepSeek's output drifts, the instructions or the setup change.
 
 Neighbours: rule 11.
@@ -6143,10 +6144,10 @@ Two kinds of change go to the socrates agent in opencode on DeepSeek, never made
 The brief names the files, Chaehan's words verbatim with their date, and the skill that writes the record (a travel date goes through the itinerary-sync skill). For code it also names the defect with the input that shows it, the test that must fail before the fix and pass after it, and the suite to run, and it says to commit and push by filename. A test case in a brief for agentkit is an invented message of the same shape, never one of Chaehan's turns, because the commit goes public (rule 250): on 2026-11-30 a brief listed lines from his health sessions as test cases, and DeepSeek's commit published them. Claude hands it over from the main socrates checkout:
 
 ```
-cd ~/Software/Prototypes/socrates && opencode run --standalone --auto --agent socrates -m 'opencode-go/deepseek-v4.1-flash#high' --format json "<brief>" < /dev/null
+cd ~/Software/Prototypes/socrates && opencode run --standalone --auto --agent socrates -m 'opencode/deepseek-v4.1-flash-free#high' --format json "<brief>" < /dev/null
 ```
 
-The run goes in the background. On "Go usage limit exceeded" the same brief runs again with `-m 'deepseek/deepseek-flash#high'`. Before Claude says the change is made, it reads the commit and, for code, runs the tests itself (rule 5), and it reports what DeepSeek could not settle. A request with both kinds is split: Claude makes its part first, commits it, and then hands over the rest as one brief, so both land on the same main. Inside opencode the rule does not apply, since DeepSeek makes the change itself.
+The run goes in the background, on the free DeepSeek model; the OpenCode Go subscription (`opencode-go/deepseek-v4.1-flash#high`) is tried next only while it is paid, and it ended on 2026-12-05. When opencode's models refuse or do not answer, the same brief goes to Claude Haiku on Chaehan's Claude plan: a subagent of the running Claude Code session with the model `haiku`, told to work in the checkout the brief names. The direct DeepSeek API (`deepseek/...`), which bills per call, is no fallback for any run (Chaehan, 2026-12-24: "currently i only use claude so the new fallback should not be deepseek api but claude haiku"). A script that needs one answer from a model calls `agentkit.llm.complete()`, which asks OpenCode Go and, when it refuses, Haiku. opencode itself has no Haiku without the Go subscription, so a session inside it falls back to the free model. Before Claude says the change is made, it reads the commit and, for code, runs the tests itself (rule 5), and it reports what DeepSeek could not settle. A request with both kinds is split: Claude makes its part first, commits it, and then hands over the rest as one brief, so both land on the same main. Inside opencode the rule does not apply, since DeepSeek makes the change itself.
 
 Chaehan, 2026-11-29: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as his example; the test "edits your words fully give" is his choice of the same day. The first version kept code with Claude, and he widened it the same day: "fix that you should always use opencode deepseek for code implementations and simple changes like that" (failure 274).
 
