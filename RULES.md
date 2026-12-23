@@ -1470,9 +1470,17 @@ for the related notes, not only the memory file. The memory file carries the
 current state; the note carries the encounter's details, often the only place a
 past injection, prescription, result or instruction was written.
 
+A value that goes into a form or a message for Chaehan (an address, a legal
+name, a phone number) is read from the newest record about it: memory, then the
+topic's Evernote notes and Drive folder. An invoice prints what was typed when
+the account was opened, so it proves nothing about today. A session in which
+such a value changes writes it into the topic's memory file the same day.
+Failure 324: the agent offered the company's old address from an invoice, one
+day after a folder and a note had been made for the new one.
+
 Neighbours: rules 38, 118 and 124.
 
-Evidence: failures 199, 271 and 311, and the entry "Evidence for rule 35", in socrates `agent/failures.md`.
+Evidence: failures 199, 271, 311 and 324, and the entry "Evidence for rule 35", in socrates `agent/failures.md`.
 
 ### 36. Third-party asks start at the smallest footprint
 
