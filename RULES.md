@@ -2765,12 +2765,13 @@ Neighbours: rules 122, 132 and 212.
 
 Evidence: the entry "Evidence for rule 89" in socrates `agent/failures.md`.
 
-### 90. Experiments leave no trace: clean up the scratch you created before you finish
+### 90. Every task leaves no trace: clean up the scratch you created before you finish
 
-Work that inspects or verifies a result produces scratch: browser screenshots, temporary HTML or JSON files, converted files, throwaway scripts, a local server started to view an artifact. Scratch is not a deliverable. Remove it before you end the turn.
+This holds for every task and every session, and nobody has to ask for it. Work that inspects or verifies a result produces scratch: browser screenshots, temporary HTML or JSON files, converted files, throwaway scripts, a local server started to view an artifact. Scratch is not a deliverable. Remove it before you end the turn.
 
 - Delete every scratch file and directory you created. Captures under a tool's working directory, temp renders placed next to the artifact, and one-off scripts all qualify. Before scratch goes, take from it the figures the report needs, such as each model's cost per step: in failure 297 the deleted scratch database held the split of US$12.76 between the judge and the replies.
 - Stop the background processes you started, local file servers included.
+- What you opened on Chaehan's screen or left in Chaehan's folders is scratch too: a browser tab, an open Save window, a hidden browser with its profile, a download whose copy stands in its folder. Close or delete it as soon as its step is done, and compare a duplicate with the kept file before it goes to the Trash. A file you did not make stays. Failure 326: two open Save windows, six browser tabs and two duplicate receipts on the Desktop were still there when the agent reported the task done.
 - An experiment that replays an agent to measure its replies gives it read tools only (read, grep, glob, list, web, skills) and runs on a copy of the session database. The reply text is what is measured, and a write the replayed request asks for is no part of it. A block written as patterns over command text leaks: a heredoc or a script builds the path out of sight, a command-line tool reads its credentials from the home folder, and opencode's `session_move` changes the session's folder. Before the first run, a probe asks the replayed agent to write to each real store and passes only when every write fails; after the last run, `git log --since` in every repository and the version list of every note store show no change. Failure 296: replays of past sessions rewrote two Evernote notes 39 times and pushed four commits to three repositories.
 - Run `git status` before finishing. Delete the untracked paths that are yours. Do not leave them for the user to clear, and never commit them.
 - Keep the files the user asked for, and the tracked artifacts the task legitimately changes. Only your scratch goes away.
@@ -2780,11 +2781,11 @@ Work that inspects or verifies a result produces scratch: browser screenshots, t
 
 Failure mode: the task and the commit are clean, but the tree still holds untracked screenshots and temp files, and a server is still listening.
 
-Stated 2026-09-30: "always cleanup after such experiments".
+Stated 2026-09-30: "always cleanup after such experiments"; 2026-12-23: "cleanup your own mess you created, always now and in the future".
 
 Neighbours: rules 163 and 203.
 
-Evidence: failures 198, 278, 296 and 297, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
+Evidence: failures 198, 278, 296, 297 and 326, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
 
 ### 91. The banned-token sweep is a step on the finished draft, not an intention
 
@@ -6120,7 +6121,7 @@ The login chooses the browser. Work done as the virtualfriend.chat account - the
 
 The browser built into the Claude app is never used for a page that needs Chaehan's sign-in: it reaches neither the passkeys nor the passwords in Bitwarden, so Chaehan cannot sign in there. Claude Code opens such a page in Brave through the Claude in Chrome extension, which runs in Brave (`navigator.brave` in the page confirms it), and leaves the sign-in tab open for Chaehan. Chaehan, 2026-12-23: "the builtin browser doesn't have access to passkeys nor passwords stored in bitwarden so it is useless!"
 
-Every download in Brave opens a macOS Save window, which the extension cannot see or click, and an open one stalls the browser. Before the first download the agent says that the window will come and that Chaehan clicks Save, or asks Chaehan to turn off "Ask where to save each file before downloading" in Brave's download settings. After each download it checks that no `.com.brave.Browser.*` file is left in `~/Downloads`, which means a window is still open. Chaehan, 2026-12-23: "you started the download but didn't click on save button so the process stalled!"
+Brave saves a download straight into `~/Downloads` since Chaehan turned off "Ask where to save each file before downloading" on 2026-12-23, and the agent moves the file to its folder. With that setting on, every download opens a macOS Save window, which belongs to macOS and not to the page, so the extension neither sees nor clicks it, and an open one stalls the browser. `grep prompt_for_download` in Brave's `Preferences` file shows the setting; when it reads true, the agent says before the first download that the window will come and that Chaehan clicks Save. After each download it checks that no `.com.brave.Browser.*` file is left in `~/Downloads`, which means a window is still open. Chaehan, 2026-12-23: "you started the download but didn't click on save button so the process stalled!"
 
 Safari exposes no debugging port to attach the way Brave does, so a virtualfriend page that must be checked is opened for Chaehan, and his own eyes or the API path with that account's token is what the check uses. The token grants the `adwords` scope but the Ads API also needs a developer token, which this work does not hold, so the Google Ads interface is reached only through that Safari session.
 
