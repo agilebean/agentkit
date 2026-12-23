@@ -6120,6 +6120,8 @@ The login chooses the browser. Work done as the virtualfriend.chat account - the
 
 The browser built into the Claude app is never used for a page that needs Chaehan's sign-in: it reaches neither the passkeys nor the passwords in Bitwarden, so Chaehan cannot sign in there. Claude Code opens such a page in Brave through the Claude in Chrome extension, which runs in Brave (`navigator.brave` in the page confirms it), and leaves the sign-in tab open for Chaehan. Chaehan, 2026-12-23: "the builtin browser doesn't have access to passkeys nor passwords stored in bitwarden so it is useless!"
 
+Every download in Brave opens a macOS Save window, which the extension cannot see or click, and an open one stalls the browser. Before the first download the agent says that the window will come and that Chaehan clicks Save, or asks Chaehan to turn off "Ask where to save each file before downloading" in Brave's download settings. After each download it checks that no `.com.brave.Browser.*` file is left in `~/Downloads`, which means a window is still open. Chaehan, 2026-12-23: "you started the download but didn't click on save button so the process stalled!"
+
 Safari exposes no debugging port to attach the way Brave does, so a virtualfriend page that must be checked is opened for Chaehan, and his own eyes or the API path with that account's token is what the check uses. The token grants the `adwords` scope but the Ads API also needs a developer token, which this work does not hold, so the Google Ads interface is reached only through that Safari session.
 
 Failure mode: 2026-11-30, a virtualfriend.chat consent was sent to the default browser three times and landed in Brave, the browser of the other account.
