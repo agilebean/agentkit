@@ -1,8 +1,10 @@
 """Cloud LLM abstraction via direct HTTP to OpenAI-compatible endpoints.
 
-All endpoints (opencode go proxy, direct DeepSeek, LM Studio) speak the
-OpenAI chat completions API format, so litellm's multi-provider normalization
-is not needed. Uses stdlib urllib.request instead.
+All endpoints (opencode go proxy, LM Studio) speak the OpenAI chat
+completions API format, so litellm's multi-provider normalization is not
+needed. Uses stdlib urllib.request instead. When OpenCode Go fails or has no
+key, the cloud route falls back to Claude Haiku through the Claude Code
+command line on Chaehan's Claude plan, never through an Anthropic API key.
 
 For local MLX models see ``agentkit.llm.mlx``.
 """
@@ -11,6 +13,10 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
+import shutil
+import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -38,6 +44,11 @@ _GO_API_ALIASES = frozenset({"fast", "smart"})
 # LM Studio defaults for local aliases
 _LM_STUDIO_BASE_URL = os.environ.get("LM_STUDIO_BASE_URL", "http://localhost:1234/v1")
 _LOCAL_MODEL_DEFAULT = "mlx-community/Qwen3.5-4B-MLX-4bit"
+
+# Claude Code fallback on Chaehan's Claude plan (no Anthropic API key)
+CLAUDE_FALLBACK_MODEL = "claude-haiku-5-5"
+_CLAUDE_TIMEOUT_S = 300
+_CLAUDE_ENV_KEYS = ("HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", "TERM")
 
 # ---------------------------------------------------------------------------
 # Auth resolution
@@ -76,29 +87,8 @@ def _get_go_api_key() -> str | None:
     return None
 
 
-def _get_personal_deepseek_key() -> str | None:
-    """Return the personal DeepSeek API key, or ``None`` if unavailable.
-
-    Priority:
-    1. auth.json -> ``deepseek`` block
-    2. ``DEEPSEEK_API_KEY`` env var
-    """
-    data = _read_auth_json()
-    entry = data.get("deepseek")
-    if isinstance(entry, dict):
-        k = entry.get("key")
-        if isinstance(k, str) and k.strip():
-            return k.strip()
-
-    key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-    if key:
-        return key
-    return None
-
-
-# Public aliases (consumers import these instead of re-implementing auth readers)
+# Public alias (consumers import this instead of re-implementing auth readers)
 get_go_api_key = _get_go_api_key
-get_personal_deepseek_key = _get_personal_deepseek_key
 
 
 # ---------------------------------------------------------------------------
@@ -325,6 +315,167 @@ def _estimate_cost(model: str, usage: Any) -> float:
 LogFn = Callable[[dict[str, Any]], None]
 
 
+def _is_cloud_route(alias: str, model: str) -> bool:
+    return alias in _GO_API_ALIASES or "deepseek" in model.lower()
+
+
+def _strip_json_fence(text: str) -> str:
+    """Strip one surrounding ``` or ```json fence."""
+    s = text.strip()
+    m = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", s, flags=re.S | re.I)
+    return m.group(1).strip() if m else s
+
+
+def _claude_part_text(part: Any) -> str:
+    if isinstance(part, str):
+        return part
+    if not isinstance(part, dict) or part.get("type") != "text":
+        kind = part.get("type") if isinstance(part, dict) else type(part).__name__
+        raise LLMError(
+            f"the Claude Haiku fallback takes text only, not a content part of type {kind!r}"
+        )
+    return str(part.get("text") or "")
+
+
+def _claude_content_text(content: Any) -> str:
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n\n".join(_claude_part_text(p) for p in content)
+    raise LLMError(
+        f"the Claude Haiku fallback takes text only, not content of type {type(content).__name__}"
+    )
+
+
+def _complete_via_claude(
+    messages: list[dict[str, Any]], *, json_mode: bool = False
+) -> SimpleNamespace:
+    """Complete through `claude -p` on the Claude plan, never an Anthropic API key."""
+    binary = shutil.which("claude")
+    if not binary:
+        candidate = Path.home() / ".local" / "bin" / "claude"
+        if candidate.exists():
+            binary = str(candidate)
+    if not binary:
+        raise LLMError("claude command not found")
+
+    system_parts: list[str] = []
+    chat: list[dict[str, str]] = []
+    for m in messages:
+        role = str(m.get("role", "user"))
+        text = _claude_content_text(m.get("content"))
+        if role == "system":
+            system_parts.append(text)
+        else:
+            chat.append({"role": role, "text": text})
+
+    system = "\n\n".join(p for p in system_parts if p).strip()
+    if not system:
+        system = "Answer the request."
+    if json_mode:
+        system += (
+            "\n\nAnswer with one JSON value and nothing else: no code fence, no commentary."
+        )
+
+    if len(chat) == 1 and chat[0]["role"] == "user":
+        prompt = chat[0]["text"]
+    else:
+        blocks = []
+        for m in chat:
+            role = m["role"]
+            label = "User" if role == "user" else "Assistant" if role == "assistant" else role.capitalize()
+            blocks.append(f"{label}: {m['text']}")
+        prompt = "\n\n".join(blocks)
+
+    cmd = [
+        binary,
+        "-p",
+        "--model", CLAUDE_FALLBACK_MODEL,
+        "--tools", "",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--setting-sources=",
+        "--no-session-persistence",
+        "--output-format", "json",
+        "--system-prompt", system,
+    ]
+    # Only these variables reach the command, so no ANTHROPIC_API_KEY can bill a call.
+    env = {k: os.environ[k] for k in _CLAUDE_ENV_KEYS if k in os.environ}
+    workdir = tempfile.mkdtemp(prefix="agentkit-claude-")
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=prompt,
+            capture_output=True,
+            text=True,
+            cwd=workdir,
+            env=env,
+            timeout=_CLAUDE_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise LLMError(
+            f"the Claude Haiku fallback timed out after {_CLAUDE_TIMEOUT_S} s"
+        ) from e
+    except OSError as e:
+        raise LLMError(f"the Claude Haiku fallback could not start: {e}") from e
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    stdout = proc.stdout or ""
+    stderr = proc.stderr or ""
+    data: dict[str, Any] | None = None
+    result_text = ""
+    try:
+        parsed = json.loads(stdout)
+        if isinstance(parsed, list):
+            parsed = parsed[-1] if parsed else None
+        if isinstance(parsed, dict):
+            data = parsed
+            result_text = str(parsed.get("result") or "")
+        else:
+            raise ValueError("not a JSON object")
+    except (ValueError, TypeError):
+        data = None
+
+    def detail() -> str:
+        return (result_text or stderr or stdout)[:300]
+
+    if proc.returncode != 0:
+        raise LLMError(f"the Claude Haiku fallback failed (exit {proc.returncode}): {detail()}")
+    if data is None:
+        raise LLMError(f"the Claude Haiku fallback returned unparsable output: {detail()}")
+    if data.get("is_error"):
+        raise LLMError(f"the Claude Haiku fallback errored: {detail()}")
+
+    content = _strip_json_fence(result_text) if json_mode else result_text
+    usage = data.get("usage") or {}
+
+    def _int(value: Any) -> int:
+        try:
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    input_tokens = _int(usage.get("input_tokens"))
+    cache_create = _int(usage.get("cache_creation_input_tokens"))
+    cache_read = _int(usage.get("cache_read_input_tokens"))
+    output_tokens = _int(usage.get("output_tokens"))
+    prompt_tokens = input_tokens + cache_create + cache_read
+    message = SimpleNamespace(role="assistant", content=content, tool_calls=[])
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="stop", index=0)],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=output_tokens,
+            total_tokens=prompt_tokens + output_tokens,
+        ),
+        model=f"claude/{CLAUDE_FALLBACK_MODEL}",
+        id="",
+    )
+
+
 def complete(
     messages: list[dict[str, Any]],
     alias: str = "smart",
@@ -338,8 +489,9 @@ def complete(
 ) -> str:
     """Send a chat completion request. Returns the response text.
 
-    Auth is resolved automatically: the opencode subscription key first, then
-    the personal DeepSeek API key.
+    Cloud models use the OpenCode Go subscription key; when it is absent or
+    the request fails, Claude Haiku answers through `claude -p` on the Claude
+    plan. Local aliases never fall back.
 
     Args:
         messages: Chat messages in OpenAI format.
@@ -360,18 +512,42 @@ def complete(
     model = resolve_model(alias, aliases=aliases)
     t0 = time.perf_counter()
     error_msg: str | None = None
+    answering_model = model
+    resp: Any = None
 
     try:
-        kwargs = _build_completion_kwargs(
-            model=model,
-            alias=alias,
-            messages=messages,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            json_mode=json_mode,
-            **extra_kwargs,
-        )
-        resp = _post_completion(**kwargs)
+        if _is_cloud_route(alias, model):
+            try:
+                kwargs = _build_completion_kwargs(
+                    model=model,
+                    alias=alias,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    json_mode=json_mode,
+                    **extra_kwargs,
+                )
+                resp = _post_completion(**kwargs)
+            except Exception as go_exc:
+                try:
+                    resp = _complete_via_claude(messages, json_mode=json_mode)
+                except Exception as claude_exc:
+                    raise LLMError(
+                        f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {claude_exc}"
+                    ) from claude_exc
+        else:
+            kwargs = _build_completion_kwargs(
+                model=model,
+                alias=alias,
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                json_mode=json_mode,
+                **extra_kwargs,
+            )
+            resp = _post_completion(**kwargs)
+
+        answering_model = str(getattr(resp, "model", "") or model)
         content = str(resp.choices[0].message.content or "")
         if not content.strip():
             finish = getattr(resp.choices[0], "finish_reason", None)
@@ -398,13 +574,17 @@ def complete(
                 except Exception:
                     pass
                 try:
-                    cost = _estimate_cost(model, resp.usage)
+                    cost = (
+                        0.0
+                        if answering_model.startswith("claude/")
+                        else _estimate_cost(answering_model, resp.usage)
+                    )
                 except Exception:
                     pass
             log_fn(
                 {
                     "alias": alias,
-                    "model": model,
+                    "model": answering_model,
                     "input_tokens": usage.get("prompt_tokens", 0),
                     "output_tokens": usage.get("completion_tokens", 0),
                     "cost_usd": cost,
@@ -431,6 +611,8 @@ def complete_with_tools(
     """Send a chat completion request with tool definitions.
 
     Returns the raw response object. Consumers parse tool calls themselves.
+    There is no Claude Haiku fallback: `claude -p` cannot return a caller's
+    tool calls.
 
     Args:
         messages: Chat messages in OpenAI format.
@@ -449,6 +631,12 @@ def complete_with_tools(
     model = resolve_model(alias, aliases=aliases)
 
     try:
+        if _is_cloud_route(alias, model) and not _get_go_api_key():
+            raise LLMError(
+                "No OpenCode Go API key found, and the Claude Haiku fallback runs through "
+                "the `claude -p` command line, which cannot return a caller's tool calls: "
+                "complete_with_tools has no fallback."
+            )
         kwargs = _build_completion_kwargs(
             model=model,
             alias=alias,
@@ -506,26 +694,19 @@ def _build_completion_kwargs(
         kwargs["api_key"] = os.environ.get("LM_STUDIO_API_KEY", "lm-studio")
         return kwargs
 
-    # Cloud models via OpenCode Go API (subscription) or direct DeepSeek (personal key)
-    if alias in _GO_API_ALIASES or "deepseek" in model.lower():
+    # Cloud models via the OpenCode Go API subscription
+    if _is_cloud_route(alias, model):
         go_key = _get_go_api_key()
-        if go_key:
-            kwargs["api_key"] = go_key
-            kwargs["api_base"] = os.environ.get(
-                "OPENCODE_API_BASE", "https://opencode.ai/zen/go/v1"
+        if not go_key:
+            raise LLMError(
+                "No OpenCode Go API key found. Add it under the 'opencode', 'opencode-go', "
+                "'zen' or 'opencode-zen' block in ~/.local/share/opencode/auth.json, or set "
+                "OPENCODE_API_KEY."
             )
-        else:
-            personal_key = _get_personal_deepseek_key()
-            if personal_key:
-                kwargs["api_key"] = personal_key
-                kwargs["api_base"] = os.environ.get(
-                    "DEEPSEEK_API_BASE", "https://api.deepseek.com/v1"
-                )
-            else:
-                raise LLMError(
-                    "No DeepSeek API key found. Add it under 'opencode' or 'deepseek' blocks in "
-                    "~/.local/share/opencode/auth.json, or set DEEPSEEK_API_KEY / OPENCODE_API_KEY env var."
-                )
+        kwargs["api_key"] = go_key
+        kwargs["api_base"] = os.environ.get(
+            "OPENCODE_API_BASE", "https://opencode.ai/zen/go/v1"
+        )
         return kwargs
 
     return kwargs

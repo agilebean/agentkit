@@ -19,10 +19,11 @@ from agentkit.llm import (
     response_cost_usd,
 )
 from agentkit.llm._litellm import (
+    CLAUDE_FALLBACK_MODEL,
     _build_completion_kwargs,
     _build_headers,
+    _complete_via_claude,
     _get_go_api_key,
-    _get_personal_deepseek_key,
 )
 
 
@@ -111,35 +112,6 @@ class TestGoApiKey:
         assert _get_go_api_key() is None
 
 
-class TestPersonalDeepSeekKey:
-    def test_deepseek_block(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-        auth = tmp_path / "auth.json"
-        auth.write_text(json.dumps({"deepseek": {"key": "sk-personal"}}))
-        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
-        assert _get_personal_deepseek_key() == "sk-personal"
-
-    def test_deepseek_env_var(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-env-personal")
-        monkeypatch.setattr(
-            "agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json"
-        )
-        assert _get_personal_deepseek_key() == "sk-env-personal"
-
-    def test_returns_none_when_no_key(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-        monkeypatch.setattr(
-            "agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json"
-        )
-        assert _get_personal_deepseek_key() is None
-
-    def test_ignores_opencode_block(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-        auth = tmp_path / "auth.json"
-        auth.write_text(json.dumps({"opencode": {"key": "sk-go"}}))
-        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
-        assert _get_personal_deepseek_key() is None
-
 
 class TestCompleteMocked:
     def test_complete_returns_text(self, monkeypatch: pytest.MonkeyPatch):
@@ -173,19 +145,16 @@ class TestCompleteMocked:
         assert records[0]["error"] is None
 
     def test_complete_log_fn_called_on_error(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv("OPENCODE_API_KEY", "sk-test")
         records = []
 
         with patch("agentkit.llm._litellm._post_completion", side_effect=RuntimeError("boom")):
-            try:
+            with pytest.raises(LLMError):
                 complete(
                     [{"role": "user", "content": "x"}],
-                    alias="fast",
-                    aliases={"fast": "test/model"},
+                    alias="local",
+                    aliases={"local": "openai/local-model"},
                     log_fn=records.append,
                 )
-            except Exception:
-                pass
 
         assert len(records) == 1
         assert records[0]["error"] == "boom"
@@ -203,37 +172,6 @@ class TestCompleteMocked:
             )
             assert resp is fake
 
-    def test_complete_raises_on_go_api_failure_without_fallback(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ):
-        monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
-        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-        auth = tmp_path / "auth.json"
-        auth.write_text(
-            json.dumps(
-                {
-                    "opencode-go": {"key": "sk-go-sub"},
-                    "deepseek": {"key": "sk-personal-fallback"},
-                }
-            )
-        )
-        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
-
-        call_kwargs: list[dict] = []
-
-        def fail(**kwargs: Any) -> Any:
-            call_kwargs.append(dict(kwargs))
-            raise RuntimeError("Go API unavailable")
-
-        with patch("agentkit.llm._litellm._post_completion", side_effect=fail):
-            with pytest.raises(LLMError):
-                complete([{"role": "user", "content": "hi"}], alias="fast")
-
-        # One Go attempt only: the failure is raised, never retried against the personal key.
-        assert len(call_kwargs) == 1
-        assert call_kwargs[0]["api_key"] == "sk-go-sub"
-        assert "go/v1" in call_kwargs[0]["api_base"]
-
     def test_complete_raises_on_empty_content(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("OPENCODE_API_KEY", "sk-test")
         empty = SimpleNamespace(
@@ -249,13 +187,241 @@ class TestCompleteMocked:
             id="x",
         )
         with patch("agentkit.llm._litellm._post_completion", return_value=empty):
-            with pytest.raises(LLMError, match="no content"):
-                complete(
+            with patch("agentkit.llm._litellm.subprocess.run",
+                       side_effect=AssertionError("empty content must not fall back")):
+                with pytest.raises(LLMError, match="no content"):
+                    complete(
+                        [{"role": "user", "content": "x"}],
+                        alias="fast",
+                        aliases={"fast": "test/model"},
+                    )
+
+
+def _claude_json(result: str = "hello", *, is_error: bool = False, prompt: int = 10,
+                 output: int = 5, cache_create: int = 2, cache_read: int = 3) -> str:
+    return json.dumps({
+        "result": result,
+        "is_error": is_error,
+        "usage": {
+            "input_tokens": prompt,
+            "cache_creation_input_tokens": cache_create,
+            "cache_read_input_tokens": cache_read,
+            "output_tokens": output,
+        },
+    })
+
+
+def _claude_run(stdout: str = "", *, returncode: int = 0, stderr: str = ""):
+    seen: dict[str, Any] = {}
+
+    def fake_run(cmd, **kwargs):
+        seen["cmd"] = list(cmd)
+        seen.update(kwargs)
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+    return fake_run, seen
+
+
+class TestClaudeHaikuFallback:
+    def _no_go_key(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
+        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json")
+
+    def test_go_failure_falls_back_to_haiku(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        fake, seen = _claude_run(_claude_json("fallback text"))
+        records: list[dict] = []
+        with patch("agentkit.llm._litellm._post_completion", side_effect=RuntimeError("Go API unavailable")):
+            with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+                with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                    out = complete([{"role": "user", "content": "hi"}], alias="fast",
+                                   log_fn=records.append)
+        assert out == "fallback text"
+        assert seen["cmd"][0] == "/usr/bin/claude"
+        assert seen["cmd"][seen["cmd"].index("--model") + 1] == CLAUDE_FALLBACK_MODEL
+        assert records[0]["model"] == "claude/claude-haiku-5-5"
+        assert records[0]["cost_usd"] == 0.0
+        assert records[0]["error"] is None
+
+    def test_no_go_key_goes_to_haiku(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        self._no_go_key(tmp_path, monkeypatch)
+        fake, seen = _claude_run(_claude_json("from haiku"))
+        records: list[dict] = []
+        with patch("agentkit.llm._litellm._post_completion",
+                   side_effect=AssertionError("Go must not be called")):
+            with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+                with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                    out = complete([{"role": "user", "content": "hi"}], alias="fast",
+                                   log_fn=records.append)
+        assert out == "from haiku"
+        assert seen["cmd"][0] == "/usr/bin/claude"
+        assert records[0]["model"] == "claude/claude-haiku-5-5"
+        assert records[0]["cost_usd"] == 0.0
+
+    def test_both_failing_names_both_failures(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        fake, _ = _claude_run("", returncode=1, stderr="haiku broke")
+        with patch("agentkit.llm._litellm._post_completion", side_effect=RuntimeError("Go API unavailable")):
+            with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+                with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError) as exc:
+                        complete([{"role": "user", "content": "hi"}], alias="fast")
+        msg = str(exc.value)
+        assert "Go API unavailable" in msg and "haiku broke" in msg
+
+    def test_local_alias_does_not_fall_back(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        with patch("agentkit.llm._litellm._post_completion", side_effect=RuntimeError("LM Studio down")):
+            with patch("agentkit.llm._litellm.subprocess.run",
+                       side_effect=AssertionError("Claude must not be called")):
+                with patch("agentkit.llm._litellm.shutil.which",
+                           side_effect=AssertionError("Claude must not be looked up")):
+                    with pytest.raises(LLMError, match="LM Studio down"):
+                        complete([{"role": "user", "content": "hi"}], alias="local",
+                                 aliases={"local": "openai/local-model"})
+
+    def test_json_mode_strips_one_fence(self, monkeypatch: pytest.MonkeyPatch):
+        fake, _ = _claude_run(_claude_json('```json\n{"a": 1}\n```'))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([{"role": "user", "content": "hi"}], json_mode=True)
+        assert resp.choices[0].message.content == '{"a": 1}'
+
+    def test_command_holds_no_prompt_text(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
+        fake, seen = _claude_run(_claude_json("ok"))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                _complete_via_claude([
+                    {"role": "system", "content": "SYS-TEXT"},
+                    {"role": "user", "content": "USER-SECRET"},
+                ])
+        assert not any("USER-SECRET" in a for a in seen["cmd"])
+        assert "USER-SECRET" in seen["input"]
+        assert "--setting-sources=" in seen["cmd"]
+        i = seen["cmd"].index("--system-prompt")
+        assert "SYS-TEXT" in seen["cmd"][i + 1]
+        allowed = {"HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", "TERM"}
+        assert "ANTHROPIC_API_KEY" not in seen["env"]
+        assert set(seen["env"]) <= allowed
+
+    def test_environment_has_no_anthropic_key_even_when_set(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant")
+        fake, seen = _claude_run(_claude_json("ok"))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}])
+        assert "ANTHROPIC_API_KEY" not in seen["env"]
+
+    def test_image_part_raises(self, monkeypatch: pytest.MonkeyPatch):
+        with patch("agentkit.llm._litellm.subprocess.run",
+                   side_effect=AssertionError("must not run")):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                with pytest.raises(LLMError, match="text only"):
+                    _complete_via_claude([{
+                        "role": "user",
+                        "content": [{"type": "image_url", "image_url": {"url": "x"}}],
+                    }])
+
+    def test_is_error_raises_with_result(self, monkeypatch: pytest.MonkeyPatch):
+        fake, _ = _claude_run(_claude_json("the model refused", is_error=True))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                with pytest.raises(LLMError, match="the model refused"):
+                    _complete_via_claude([{"role": "user", "content": "hi"}])
+
+    def test_complete_with_tools_without_go_key_raises(self, tmp_path: Path,
+                                                       monkeypatch: pytest.MonkeyPatch):
+        self._no_go_key(tmp_path, monkeypatch)
+        with patch("agentkit.llm._litellm.subprocess.run",
+                   side_effect=AssertionError("no Claude for tools")):
+            with pytest.raises(LLMError, match="tool"):
+                complete_with_tools(
                     [{"role": "user", "content": "x"}],
+                    tools=[{"type": "function", "function": {"name": "t"}}],
                     alias="fast",
-                    aliases={"fast": "test/model"},
                 )
 
+    def test_usage_sums_cached_prompt_tokens(self, monkeypatch: pytest.MonkeyPatch):
+        fake, _ = _claude_run(_claude_json("ok", prompt=10, cache_create=2, cache_read=3, output=5))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([{"role": "user", "content": "hi"}])
+        assert resp.usage.prompt_tokens == 15
+        assert resp.usage.completion_tokens == 5
+        assert resp.usage.total_tokens == 20
+        assert resp.model == "claude/claude-haiku-5-5"
+
+    def test_several_messages_become_user_and_assistant_blocks(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_json("ok"))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                _complete_via_claude([
+                    {"role": "user", "content": "first"},
+                    {"role": "assistant", "content": "second"},
+                    {"role": "user", "content": "third"},
+                ])
+        assert seen["input"] == "User: first\n\nAssistant: second\n\nUser: third"
+
+    def test_single_user_message_is_sent_as_is(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_json("ok"))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "just this"}])
+        assert seen["input"] == "just this"
+        assert "Answer the request." in seen["cmd"][seen["cmd"].index("--system-prompt") + 1]
+
+    def test_json_mode_adds_the_json_instruction(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_json("{}"))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}], json_mode=True)
+        system = seen["cmd"][seen["cmd"].index("--system-prompt") + 1]
+        assert "one JSON value" in system
+
+    def test_local_bin_claude_used_when_not_on_path(self, tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch):
+        exe = tmp_path / ".local" / "bin" / "claude"
+        exe.parent.mkdir(parents=True)
+        exe.write_text("#!/bin/sh\n")
+        monkeypatch.setenv("HOME", str(tmp_path))
+        fake, seen = _claude_run(_claude_json("ok"))
+        with patch("agentkit.llm._litellm.shutil.which", return_value=None):
+            with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+                _complete_via_claude([{"role": "user", "content": "hi"}])
+        assert seen["cmd"][0] == str(exe)
+
+    def test_missing_claude_raises(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        with patch("agentkit.llm._litellm.shutil.which", return_value=None):
+            with pytest.raises(LLMError, match="claude command not found"):
+                _complete_via_claude([{"role": "user", "content": "hi"}])
+
+
+class TestNoPersonalDeepSeekRoute:
+    def test_removed_from_module_and_package(self):
+        import agentkit.llm as llm
+        import agentkit.llm._litellm as lit
+        assert not hasattr(lit, "_get_personal_deepseek_key")
+        assert not hasattr(lit, "get_personal_deepseek_key")
+        assert not hasattr(llm, "get_personal_deepseek_key")
+
+    def test_build_kwargs_ignores_a_personal_deepseek_key(self, tmp_path: Path,
+                                                          monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-personal")
+        auth = tmp_path / "auth.json"
+        auth.write_text(json.dumps({"deepseek": {"key": "sk-personal"}}))
+        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
+        with pytest.raises(LLMError):
+            _build_completion_kwargs(
+                model="deepseek/deepseek-v4-flash",
+                alias="fast",
+                messages=[{"role": "user", "content": "x"}],
+                max_tokens=100,
+                temperature=0.5,
+            )
 
 class TestRequestHeaders:
     def test_headers_identify_client_and_session(self):
@@ -304,22 +470,6 @@ class TestBuildCompletionKwargs:
         assert kwargs["api_key"] == "sk-go"
         assert "go/v1" in kwargs["api_base"]
 
-    def test_personal_key_no_api_base(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
-        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-        auth = tmp_path / "auth.json"
-        auth.write_text(json.dumps({"deepseek": {"key": "sk-personal"}}))
-        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
-        kwargs = _build_completion_kwargs(
-            model="deepseek/deepseek-v4-flash",
-            alias="fast",
-            messages=[{"role": "user", "content": "x"}],
-            max_tokens=100,
-            temperature=0.5,
-        )
-        assert kwargs["api_key"] == "sk-personal"
-        assert "api.deepseek.com/v1" in kwargs["api_base"]
-
     def test_raises_when_no_key(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
         monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
@@ -346,10 +496,9 @@ class TestResponseCost:
 
 class TestPublicAuthReaders:
     def test_public_names_are_the_private_impls(self):
-        from agentkit.llm import get_go_api_key, get_personal_deepseek_key
-        from agentkit.llm._litellm import _get_go_api_key, _get_personal_deepseek_key
+        from agentkit.llm import get_go_api_key
+        from agentkit.llm._litellm import _get_go_api_key
         assert get_go_api_key is _get_go_api_key
-        assert get_personal_deepseek_key is _get_personal_deepseek_key
 
 
 def test_read_stream_assembles_content_tool_calls_and_usage() -> None:

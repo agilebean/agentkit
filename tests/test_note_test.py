@@ -157,10 +157,13 @@ def test_model_replaces_the_provider_chain_in_order() -> None:
 def test_without_model_the_chain_is_providers() -> None:
     a = type("A", (), {"model": None, "start": nt.PROVIDERS[0], "variant": "high"})()
     assert nt.provider_chain(a) == ["opencode/deepseek-v4.1-flash-free#high",
-                                    "opencode-go/deepseek-v4.1-flash#high",
-                                    "deepseek/deepseek-flash#high"]
+                                    "opencode-go/deepseek-v4.1-flash#high"]
     a = type("A", (), {"model": None, "start": nt.PROVIDERS[1], "variant": "low"})()
-    assert nt.provider_chain(a) == ["opencode-go/deepseek-v4.1-flash#low", "deepseek/deepseek-flash#low"]
+    assert nt.provider_chain(a) == ["opencode-go/deepseek-v4.1-flash#low"]
+
+
+def test_no_provider_is_the_billed_deepseek_api() -> None:
+    assert not [p for p in nt.PROVIDERS if p.startswith("deepseek/")]
 
 
 def test_the_free_model_comes_first_and_costs_nothing() -> None:
@@ -252,3 +255,26 @@ def test_wait_mcp_calls_an_entry_it_never_sees_absent(tmp_path) -> None:
         srv.server_close()
     assert ok is False and status == {"evernote": "absent"} and secs < 3
 
+
+
+def test_exit_6_report_hands_the_brief_to_a_haiku_subagent(tmp_path) -> None:
+    a = _args(tmp_path, 120)
+    a.brief, a.write, a.expect, a.build = "brief.md", None, None, None
+    run = nt.Run(a)
+    lines = []
+    run.say = lines.append
+    run.report(6, "provider error")
+    text = (tmp_path / "report.md").read_text(encoding="utf-8").splitlines()
+    i = next(n for n, line in enumerate(text) if line.startswith("Outcome:"))
+    assert text[i + 1] == ("HAIKU: no opencode model answered; hand the brief to a "
+                           "Claude Haiku subagent (RULES.md 262)")
+
+
+def test_an_ordinary_exit_report_has_no_haiku_line(tmp_path) -> None:
+    a = _args(tmp_path, 120)
+    a.brief, a.write, a.expect, a.build = "brief.md", None, None, None
+    run = nt.Run(a)
+    run.say = lambda line: None
+    run.report(1, "turn ended")
+    text = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "HAIKU:" not in text

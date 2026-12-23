@@ -4,7 +4,7 @@
     python3 hanji_test.py --brief brief.md --out <folder> [--session ses_...]
 
 The run is the installed path, as in the evernote skill's note_test.py, whose launch, provider
-fallback (the OpenCode Go API first, then the direct DeepSeek API) and idle and budget stops it
+fallback (the free OpenCode model first, then the OpenCode Go subscription) and idle and budget stops it
 reuses: `opencode run --server <private server> --agent socrates` in the socrates folder with the brief as the
 message. Writes <out>/report.md (providers, steps, tokens, cost, and one row per hanji command with
 its duration, exit and first output line) and <out>/events.jsonl. Exit 0 when every helper write

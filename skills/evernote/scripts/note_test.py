@@ -14,9 +14,8 @@ the evernote skill and drives note_build.py itself. It runs against a private `o
 (class Server), not `--standalone`, so that the server's event stream shows the model reasoning while `opencode run`
 prints nothing; a server that fails to start falls back to `--standalone`. Providers, in order: the free OpenCode
 model (opencode/deepseek-v4.1-flash-free#high, no charge), then the OpenCode Go subscription
-(opencode-go/deepseek-v4.1-flash#high), then the direct DeepSeek API (deepseek/deepseek-flash#high), which bills per
-call and is the last resort. A provider error (spent quota, model unavailable, cut connection) moves the same session
-to the next provider at once.
+(opencode-go/deepseek-v4.1-flash#high). Neither bills per call. A provider error (spent quota, model unavailable,
+cut connection) moves the same session to the next provider at once.
 
 The run waits for the evernote MCP to connect before it launches: `opencode serve` answers "server listening" long
 before its MCP servers are up, and a run started on that answer saw only the opencode and browser namespaces, so every
@@ -24,7 +23,7 @@ Evernote call failed with "Unknown tool namespace 'evernote'" (measured 2026-12-
 no MCP, at 1.2 s evernote was connected). A run that finds no evernote still goes on, since a Hanji run does not use
 Evernote.
 
-`--model provider/model#variant` (repeatable) replaces those three in the order given, so any model opencode
+`--model provider/model#variant` (repeatable) replaces that chain in the order given, so any model opencode
 offers runs the build and a skill that names note_test.py is not tied to DeepSeek; `--start` and `--variant` are
 ignored then, and the availability probe runs against the first model given. With no `--model`, the chain is
 unchanged.
@@ -56,8 +55,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-PROVIDERS = ["opencode/deepseek-v4.1-flash-free#high", "opencode-go/deepseek-v4.1-flash#high",
-             "deepseek/deepseek-flash#high"]
+PROVIDERS = ["opencode/deepseek-v4.1-flash-free#high", "opencode-go/deepseek-v4.1-flash#high"]
+HAIKU_FALLBACK_LINE = ("HAIKU: no opencode model answered; hand the brief to a Claude Haiku subagent "
+                       "(RULES.md 262)")
 # The MCP servers the evernote skill's runs need; a run waits for these before it launches (Server.wait_mcp).
 MCP_NEEDED = ("evernote",)
 PROVIDER_ERROR = re.compile(r"quota|usage limit|unavailable|rate.?limit|\b429\b|\b5\d\d\b|ECONNRESET|socket|"
@@ -519,6 +519,8 @@ class Run:
             code = 1
         self.report(code, why)
         self.say(f"DONE exit {code} ({why}); report {self.out / 'report.md'}")
+        if code == 6:
+            self.say(HAIKU_FALLBACK_LINE)
         return code
 
     def fresh(self, p: Path) -> bool:
@@ -563,13 +565,15 @@ class Run:
         else:
             mcp = (f"MCP at launch: not connected after {self.server.mcp[1]:.0f} s ("
                    + ", ".join(f"{n}={v}" for n, v in self.server.mcp[2].items()) + ").")
-        lines = [f"# Note build test, {time.strftime('%Y-%m-%d %H:%M')}", "",
-                 f"Outcome: exit {code}, {why}; written {self.written}, verified {self.verified}; "
-                 f"{time.time() - self.t0:.0f} s wall; session {self.session}.", "",
-                 f"Brief: {Path(self.a.brief).resolve() if self.a.brief else 'write ' + str(self.a.write)}; "
-                 f"project folder {self.a.cwd}; agent {self.a.agent}.", mcp, "",
-                 "## Providers used", "", "| Model | Start | End | Steps | Tokens | Cost USD | Ended because |",
-                 "| --- | --- | --- | --- | --- | --- | --- |"]
+        outcome = (f"Outcome: exit {code}, {why}; written {self.written}, verified {self.verified}; "
+                   f"{time.time() - self.t0:.0f} s wall; session {self.session}.")
+        lines = [f"# Note build test, {time.strftime('%Y-%m-%d %H:%M')}", "", outcome]
+        if code == 6:
+            lines.append(HAIKU_FALLBACK_LINE)
+        lines += ["", f"Brief: {Path(self.a.brief).resolve() if self.a.brief else 'write ' + str(self.a.write)}; "
+                  f"project folder {self.a.cwd}; agent {self.a.agent}.", mcp, "",
+                  "## Providers used", "", "| Model | Start | End | Steps | Tokens | Cost USD | Ended because |",
+                  "| --- | --- | --- | --- | --- | --- | --- |"]
         lines += [f"| {s['model']} | {hm(s['start'])} | {hm(s['end'] or time.time())} | {s['steps']} | {s['tokens']} | "
                   f"{s['cost']:.4f} | {s['why']} |" for s in self.segments]
         lines += ["", "## Silences", ""]

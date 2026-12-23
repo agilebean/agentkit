@@ -41,10 +41,15 @@ describe("budget", () => {
 
 describe("restore guard", () => {
   test("only a session still on the fallback model is pulled back", () => {
-    expect(stillOnFallback({ providerID: "deepseek", id: "deepseek-flash" })).toBe(true)
+    expect(stillOnFallback({ providerID: "opencode", id: "deepseek-v4.1-flash-free" })).toBe(true)
     expect(stillOnFallback({ providerID: "opencode-go", id: "deepseek-v4.1-flash" })).toBe(false)
+    expect(stillOnFallback({ providerID: "opencode", id: "deepseek-v4-pro" })).toBe(false)
     expect(stillOnFallback({ providerID: "deepseek", id: "deepseek-v4-pro" })).toBe(false)
     expect(stillOnFallback(undefined)).toBe(false)
+  })
+
+  test("a session an older version left on the deepseek fallback is still recognised", () => {
+    expect(stillOnFallback({ providerID: "deepseek", id: "deepseek-flash" })).toBe(true)
   })
 })
 
@@ -95,7 +100,7 @@ const retry = (h: ReturnType<typeof harness>, sessionID = "ses_test") => ({
 })
 
 describe("failover", () => {
-  test("four resets move the session to the direct API and the next attempt waits 1 s", async () => {
+  test("four resets move the session to the free OpenCode model and the next attempt waits 1 s", async () => {
     const h = harness()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await plugin.setup(h.ctx as any)
@@ -107,7 +112,7 @@ describe("failover", () => {
     expect(h.calls).toHaveLength(0)
     await h.hooks.retry(input)
     expect(h.calls).toHaveLength(1)
-    expect(h.calls[0].input).toEqual({ providerID: "deepseek", id: "deepseek-flash", variant: "high" })
+    expect(h.calls[0].input).toEqual({ providerID: "opencode", id: "deepseek-v4.1-flash-free", variant: "high" })
     expect(input.decision).toEqual({ retry: true, delay: 1000 })
     expect(h.storage.size).toBe(1)
   })
@@ -120,7 +125,7 @@ describe("failover", () => {
     const input = { ...retry(h), error: { type: "provider.transport", message: "Timed out waiting for response data" } }
     await h.hooks.retry(input)
     expect(h.calls).toHaveLength(1)
-    expect(h.calls[0].input).toEqual({ providerID: "deepseek", id: "deepseek-flash", variant: "high" })
+    expect(h.calls[0].input).toEqual({ providerID: "opencode", id: "deepseek-v4.1-flash-free", variant: "high" })
     expect(input.decision).toEqual({ retry: true, delay: 1000 })
   })
 
@@ -130,7 +135,7 @@ describe("failover", () => {
     const cleanup = await plugin.setup(h.ctx as any)
     const input = retry(h)
     for (let i = 0; i < 4; i++) await h.hooks.retry(input)
-    expect(h.model()?.providerID).toBe("deepseek")
+    expect(h.model()?.providerID).toBe("opencode")
     await h.ctx.storage.set("agentkit.provider-failover:ses_test", { from: { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }, at: 1 })
     await h.hooks.prompt({ sessionID: "ses_test", messageID: "m", prompt: { text: "" }, delivery: "queue" })
     expect(h.model()).toEqual({ providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" })
@@ -144,11 +149,11 @@ describe("failover", () => {
     await plugin.setup(h.ctx as any)
     const input = retry(h)
     for (let i = 0; i < 4; i++) await h.hooks.retry(input)
-    await h.ctx.session.switchModel({ model: { providerID: "deepseek", id: "deepseek-v4-pro" } })
+    await h.ctx.session.switchModel({ model: { providerID: "opencode", id: "deepseek-v4-pro" } })
     const switches = h.calls.length
     await h.hooks.prompt({ sessionID: "ses_test", messageID: "m", prompt: { text: "" }, delivery: "queue" })
     expect(h.calls.length).toBe(switches)
-    expect(h.model()).toEqual({ providerID: "deepseek", id: "deepseek-v4-pro" })
+    expect(h.model()).toEqual({ providerID: "opencode", id: "deepseek-v4-pro" })
   })
 
   test("a steer inside the fallback turn does not pull the session back", async () => {
@@ -197,11 +202,56 @@ describe("turn end", () => {
     const cleanup = await plugin.setup(ctx as any)
     const input = retry(h)
     for (let i = 0; i < 4; i++) await h.hooks.retry(input)
-    expect(h.model()?.providerID).toBe("deepseek")
+    expect(h.model()?.providerID).toBe("opencode")
     release()
     for (let i = 0; i < 50 && h.model()?.providerID !== "opencode-go"; i++) await new Promise((r) => setTimeout(r, 10))
     expect(h.model()).toEqual({ providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" })
     expect(h.storage.size).toBe(0)
     await cleanup?.()
+  })
+})
+
+test("an ended subscription moves the session like a spent quota", () => {
+  expect(
+    isQuotaFailure({
+      type: "provider.auth",
+      message: "An active OpenCode Go subscription is required to use OpenCode Go models.",
+    }),
+  ).toBe(true)
+  expect(
+    isQuotaFailure({ type: "provider.auth", message: "The OpenCode Go subscription has ended." }),
+  ).toBe(true)
+})
+
+describe("subscription end", () => {
+  test("an ended subscription moves the session on its first failure", async () => {
+    const h = harness()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await plugin.setup(h.ctx as any)
+    const input = {
+      ...retry(h),
+      error: {
+        type: "provider.auth",
+        message: "An active OpenCode Go subscription is required to use OpenCode Go models.",
+      },
+    }
+    await h.hooks.retry(input)
+    expect(h.calls).toHaveLength(1)
+    expect(h.calls[0].input).toEqual({ providerID: "opencode", id: "deepseek-v4.1-flash-free", variant: "high" })
+    expect(input.decision).toEqual({ retry: true, delay: 1000 })
+  })
+
+  test("a session an older version left on the deepseek fallback is restored", async () => {
+    const h = harness()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await plugin.setup(h.ctx as any)
+    await h.ctx.session.switchModel({ model: { providerID: "deepseek", id: "deepseek-flash", variant: "high" } })
+    await h.ctx.storage.set("agentkit.provider-failover:ses_old", {
+      from: { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" },
+      at: 1,
+    })
+    await h.hooks.prompt({ sessionID: "ses_old", messageID: "m", prompt: { text: "" }, delivery: "queue" })
+    expect(h.model()).toEqual({ providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" })
+    expect(h.storage.size).toBe(0)
   })
 })

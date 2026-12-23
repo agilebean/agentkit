@@ -1,5 +1,5 @@
 // provider-failover — a session that keeps losing its socket to the opencode.ai
-// gateway finishes its turn on the direct DeepSeek API instead, and goes back to
+// gateway finishes its turn on the free OpenCode model instead, and goes back to
 // the gateway afterwards.
 //
 // Why this exists (measured 2026-10-20 over ~25.8k assistant messages in
@@ -22,10 +22,9 @@
 // retry the runner calls prepareContext → context.select again
 // (packages/core/src/session/runner/llm.ts), which re-reads the session's model.
 //
-// The fallback model is `deepseek-flash` on the direct provider, which is the
-// same model: api.deepseek.com/models returns it as "DeepSeek-V4.1-Flash",
-// 1048576 context, effort low/high/max (checked 2026-10-20). The session's own
-// effort variant is carried over.
+// The fallback model is `deepseek-v4.1-flash-free` on the `opencode` provider:
+// the same model as the gateway's `deepseek-v4.1-flash`, free of charge. The
+// session's own effort variant is carried over.
 //
 // Going back is remembered, not left to the next restart: the turn's original
 // model ref is written to plugin storage the moment the switch happens, and the
@@ -41,8 +40,8 @@ import { join } from "node:path"
 
 const PRIMARY_PROVIDER = "opencode-go"
 const PRIMARY_MODEL = "deepseek-v4.1-flash"
-const FALLBACK_PROVIDER = "deepseek"
-const FALLBACK_MODEL = "deepseek-flash"
+const FALLBACK_PROVIDER = "opencode"
+const FALLBACK_MODEL = "deepseek-v4.1-flash-free"
 
 /** Consecutive connection failures in one session before the session moves. */
 export const FALLBACK_AFTER = 4
@@ -98,9 +97,9 @@ export const isConnectionFailure = (error: { type?: string; message?: string } |
   error?.type === "provider.transport" && CONNECTION_FAILURE.test(error.message ?? "")
 
 // A spent gateway quota (Go's weekly limit, 429 GoUsageLimitError, first seen
-// 2026-11-06) does not recover by retrying, so it moves the session on the first
-// failure instead of the fourth.
-const QUOTA_FAILURE = /usage limit exceeded|GoUsageLimitError|quota/i
+// 2026-11-06) or an ended subscription does not recover by retrying, so it
+// moves the session on the first failure instead of the fourth.
+const QUOTA_FAILURE = /usage limit exceeded|GoUsageLimitError|quota|subscription is required|subscription has ended/i
 
 export const isQuotaFailure = (error: { type?: string; message?: string } | undefined): boolean =>
   error?.type === "provider.quota" || QUOTA_FAILURE.test(error?.message ?? "")
@@ -109,9 +108,14 @@ export const isQuotaFailure = (error: { type?: string; message?: string } | unde
 export const waitedFor = (attempts: number): number =>
   RETRY_GAPS_MS.slice(0, Math.max(0, attempts - 1)).reduce((sum, ms) => sum + ms, 0)
 
-/** A restore must not overwrite a model the user chose during the fallback turn. */
+/**
+ * A restore must not overwrite a model the user chose during the fallback turn.
+ * The `deepseek`/`deepseek-flash` pair is the old fallback, accepted so a record
+ * written before 2026-12-24 still restores its session.
+ */
 export const stillOnFallback = (model: ModelRef | undefined): boolean =>
-  model?.providerID === FALLBACK_PROVIDER && model.id === FALLBACK_MODEL
+  (model?.providerID === FALLBACK_PROVIDER && model.id === FALLBACK_MODEL) ||
+  (model?.providerID === "deepseek" && model.id === "deepseek-flash")
 
 type Failover = { from: ModelRef; at: number }
 
