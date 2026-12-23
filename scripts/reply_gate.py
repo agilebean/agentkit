@@ -6,16 +6,24 @@ forbids: the marker list of `wording_lint.py`, its run-level checks (sentences
 opening with "You", paragraphs of only instructions, colon frames, bold
 lead-ins, thousand separators) and the Han script check.
 
-It only logs. Every harness run appends one line to
+The gate only logs. Every harness run appends one line to
 ~/.cache/agentkit/reply-gate/log.jsonl with the reply's wording hits (flags,
-warns, words). Nothing is sent back, so the reply Chaehan reads is the only
+warns, words). No reply is sent back, so the reply Chaehan reads is the only
 reply, and an appending length line is gone with it. Claude Code calls the gate
 from a Stop hook in `~/.claude/settings.json`; opencode calls it from the
-plugin `plugins/reply-gate`. Each passes the reply in and gets nothing back.
+plugin `plugins/reply-gate`. Each passes the reply in, and the gate returns
+nothing about it.
 
 A run by hand on a draft (`reply_gate.py FILE` or `-`) is the same check with a
 visible result: it prints the hits and exits 1 when a flag (or, with
 `--strict`, a warn) is found. It is not logged and the text is not changed.
+
+The two harness runs are also each harness's one turn-end trigger, so after the
+log line each passes the same input to the commit check (`commit_check.py`,
+RULES.md 3). Its message, when the session left files of its own uncommitted, is
+the only thing a turn end ever sends back, and it never asks for the reply
+again: Claude Code reads it as the Stop hook's decision, and opencode's plugin
+sends it into the session as a prompt.
 
 Which reply is read: the assistant's text after the turn's last tool call. A
 subagent's reply goes to its parent agent, not to Chaehan, and is left alone.
@@ -205,20 +213,58 @@ def _record(harness: str) -> dict:
     return {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "harness": harness}
 
 
+def commit_answer(caller: str, data: dict):
+    """The commit check's message for this turn end, or None. It loads here, so
+    a fault in it can never take the gate down."""
+    try:
+        import commit_check
+        return getattr(commit_check, caller)(data)
+    except Exception as error:
+        log({"commit_check": caller, "error": repr(error)[:300]})
+        return None
+
+
 def claude_stop() -> int:
     record = _record("claude-code")
     try:
         data = json.load(sys.stdin)
         record.update(session=data.get("session_id"), cwd=data.get("cwd"))
-        text = data.get("last_assistant_message")
-        if not isinstance(text, str) or not text.strip():
-            text = reply_from_transcript(data.get("transcript_path", ""))
-        gate(text, record)
-        return 0
     except Exception as error:  # the gate must never break a session
         record["error"] = repr(error)[:300]
         log(record)
         return 0
+    try:
+        text = data.get("last_assistant_message")
+        if not isinstance(text, str) or not text.strip():
+            text = reply_from_transcript(data.get("transcript_path", ""))
+        gate(text, record)
+    except Exception as error:
+        record["error"] = repr(error)[:300]
+        log(record)
+    back = commit_answer("claude_stop", data)
+    if back:
+        print(json.dumps({"decision": "block", "reason": back}, ensure_ascii=False))
+    return 0
+
+
+def _gate_opencode(data: dict, record: dict) -> None:
+    record["session"] = data.get("session")
+    if data.get("parent"):
+        return
+    reply = reply_from_opencode(data.get("messages") or [])
+    if not reply or not reply[1].strip():
+        return
+    mid, text = reply
+    record["message"] = mid
+    prune_claims()
+    if claim(mid):
+        gate(text, record)
+
+
+def _commit_check_opencode(data: dict) -> dict | None:
+    """The commit check's prompt, asked for by the one run that claims this turn end."""
+    last = next((m.get("id") for m in reversed(data.get("messages") or []) if m.get("type") == "assistant"), None)
+    return commit_answer("opencode_turn", data) if last and claim(f"commit-check_{last}") else None
 
 
 def opencode_turn() -> int:
@@ -226,23 +272,15 @@ def opencode_turn() -> int:
     record["cwd"] = os.getcwd()
     try:
         data = json.load(sys.stdin)
-        record["session"] = data.get("session")
-        if data.get("parent"):
-            return 0
-        reply = reply_from_opencode(data.get("messages") or [])
-        if not reply or not reply[1].strip():
-            return 0
-        mid, text = reply
-        record["message"] = mid
-        prune_claims()
-        if not claim(mid):
-            return 0
-        gate(text, record)
-        return 0
+        _gate_opencode(data, record)
+        back = _commit_check_opencode(data)
     except Exception as error:  # the gate must never break a session
         record["error"] = repr(error)[:300]
         log(record)
         return 1
+    if back:
+        print(json.dumps(back, ensure_ascii=False))
+    return 0
 
 
 def main(argv=None) -> int:

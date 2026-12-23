@@ -282,9 +282,9 @@ The session that made a change commits it on main and pushes it as soon as Chaeh
 **When to commit and push.** Commit and push in the same turn when one of these holds. Do not wait for the word "commit".
 
 1. Chaehan says "commit", "push" or "commit and push". "Commit" alone also means push.
-2. Chaehan is satisfied: Chaehan confirms the result ("yes", "correct", "good", "perfect"), builds on it, or moves to another topic without asking for changes. A "yes" that answers a question is not satisfaction. A correction, a doubt or silence is not satisfaction.
+2. Chaehan is satisfied: Chaehan confirms the result ("yes", "correct", "good", "perfect"), builds on it, or moves to another topic without asking for changes. A "yes" that answers a question is not satisfaction. A correction, a doubt or silence is not satisfaction. A "Not now" holds back only what the question asked about: when it answers "Should I send the email?", the email waits, and the rule edits made on the way are committed as soon as one of these conditions holds for them.
 3. The work has converged: Chaehan's last two rounds of corrections on the same item were only minor (a wording, a number, a date, a small fix, a line added or removed). Apply the round, check it (render it and look, run the tests, or read the file back), then commit without asking. A round that changes the structure, the approach or the scope, reverses an earlier correction, or adds a requirement is not convergence. When you are unsure, it has not converged.
-4. You find uncommitted work in a checkout: another session's, an earlier task's, or your own. Ask at once, "Commit the uncommitted work?". Never leave it, and never commit it silently.
+4. You find uncommitted work in a checkout: another session's, an earlier task's, or your own that none of the conditions above settles. Ask at once, "Commit the uncommitted work?". Never leave it, and never commit it silently.
 
 Two things are never committed without Chaehan's word, even when converged:
 
@@ -297,10 +297,11 @@ Two things are never committed without Chaehan's word, even when converged:
 
 1. Work on main, because Chaehan is the only contributor and a branch only adds a merge. Use a branch only when, at session start, `git status` or a running session shows another session changing the files you will touch; merge it into main and push when you are done. A session the desktop app started in a worktree commits on its branch, fast-forwards main to it and pushes after each commit. The app's Worktree toggle under the prompt box is off by default.
 2. Run `git status` and `git diff --cached --stat`. Stage files by name (`git add src/foo.py tests/test_foo.py`). Never use `git add -A`, `git add .`, `git add --all` or `git commit -a`; the commit-discipline plugin blocks them.
-3. Leave changes you did not make unstaged, and name them in the report. A file that mixes your edits with another session's is committed whole, and the message names both sets.
+3. Leave changes you did not make unstaged, and name them in the report. A file that mixes your edits with another session's is committed whole, and the message names both sets. Another session's open edits are never a reason to wait: your files are committed when Chaehan has accepted your edits. `RULES.md` always goes in whole, because the pre-commit hook refuses a part of it.
 4. The commit is green on a clean tree: a code change and its test update go in together, and the suite passes at HEAD.
 5. Push in the same turn, and report the remote and the range it moved (`main -> main`, `7d83b19..e0999ec`). A report that ends "not pushed, since you said commit" is a defect.
 6. Never end a turn with your own accepted changes uncommitted, because another session's commit can sweep them in under its own message. If that has happened, report it and let Chaehan decide; never rewrite pushed history without asking.
+7. When a turn ends, the commit check (`scripts/commit_check.py`, in Claude Code and opencode) names the files you changed before Chaehan's last message, left alone in this turn, and have not committed. Answer it at once: commit and push them when a condition above holds, or say in one sentence which correction you are waiting for. It says nothing while you are still changing files in that repository, and at most twice about the same edit.
 
 **A fix to your own commit is amended into it.**
 
@@ -315,11 +316,11 @@ Two things are never committed without Chaehan's word, even when converged:
 
 **Test.** At the end of the turn, `git status` shows none of your accepted changes, `git log origin/main -1` shows your commit, and every request for a go-ahead was a direct question.
 
-Chaehan, 2026-11-07: "explain why you always hesitate to commit and not follow the rules for that in opencode. it creates unnecessary work for me".
+Chaehan, 2026-11-07: "explain why you always hesitate to commit and not follow the rules for that in opencode. it creates unnecessary work for me". 2026-12-23: "now why did the other sessions leave so much uncommitted? we should avoid that".
 
 Neighbours: rules 4, 6 and 204.
 
-Evidence: failures 53, 87, 168, 173, 176 and 247, and the entries "Evidence for rule N" of rules 3, 10, 46, 119, 164 and 193, in socrates `agent/failures.md`.
+Evidence: failures 53, 87, 168, 173, 176, 247 and 332, and the entries "Evidence for rule N" of rules 3, 10, 46, 119, 164 and 193, in socrates `agent/failures.md`.
 
 ### 4. Detect when a task evolves into a parallel task touching the same files
 A task starts with one goal. If you find yourself modifying the same file for a DIFFERENT reason than the original task, stop and ask. Example: you are fixing a parsing error in `invoice_pdf.py` but also want to apply an extraction shim to `browser_download.py`. These are not the same task — the shim change is a separate goal that happens to touch shared dependencies. Continuing both simultaneously creates a loop where every fix to one undoes progress on the other. Ask the user: "I need to change browser_download.py for two reasons — the CLI refactor and the module extraction. Which should I complete first?"

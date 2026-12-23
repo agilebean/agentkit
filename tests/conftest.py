@@ -62,3 +62,11 @@ def _experiment_ledger_in_tmp(monkeypatch, tmp_path_factory):
     folder = tmp_path_factory.mktemp("experiment-ledger")
     monkeypatch.setenv("AGENT_EXPERIMENT_LEDGER", str(folder / "ledger.tsv"))
     monkeypatch.setenv("AGENT_EXPERIMENT_MODELS", str(folder / "models.json"))
+
+
+@pytest.fixture(autouse=True)
+def _commit_check_in_tmp(monkeypatch, tmp_path_factory):
+    """No test writes the real state of commit_check.py or reads the repositories beside agentkit."""
+    folder = tmp_path_factory.mktemp("commit-check")
+    monkeypatch.setenv("COMMIT_CHECK_HOME", str(folder / "store"))
+    monkeypatch.setenv("COMMIT_CHECK_PROJECTS", str(folder / "projects"))

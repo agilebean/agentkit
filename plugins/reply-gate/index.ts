@@ -9,9 +9,15 @@
 // `session.idle` is deprecated in opencode's schema and v2.0.32 never emits
 // it), the plugin passes the session's messages to `reply_gate.py --opencode`,
 // which appends the reply's wording hits to ~/.cache/agentkit/reply-gate/log.jsonl.
-// The plugin never appends a length line to a user message and never sends a
-// prompt into the session. Every turn end is handed over without a wait, so one
+// The plugin never appends a length line to a user message, and the gate never
+// sends a reply back. Every turn end is handed over without a wait, so one
 // session's gate run never holds up another session's event.
+//
+// The same run asks the commit check (scripts/commit_check.py, RULES.md 3)
+// whether this session left files of its own uncommitted. When it did, the
+// script prints one prompt, its text and metadata, and the plugin sends it into
+// the session. When to speak, whose files they are and how often all stay in
+// that script.
 //
 // The plugin fails open. What the gate cannot log itself (the script missing, a
 // timeout, a failed read) is logged here to the same log, and the session goes
@@ -41,7 +47,7 @@ const python = () => process.env.REPLY_GATE_PYTHON || "python3"
 
 type GateResult = { code: number | null; out: string; err: string }
 
-/** One run of `reply_gate.py --opencode`: the session on stdin, the log in its file. */
+/** One run of `reply_gate.py --opencode`: the session on stdin, the commit check's prompt or nothing on stdout. */
 function runGate(input: string): Promise<GateResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(python(), [gateScript(), "--opencode"], { stdio: ["pipe", "pipe", "pipe"] })
@@ -79,21 +85,29 @@ function logError(record: Record<string, unknown>): void {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+type Info = { parentID?: string; directory?: string; location?: { directory?: string } }
 type Ctx = {
   session: {
-    get(input: { sessionID: string }): Promise<{ parentID?: string } | undefined>
+    get(input: { sessionID: string }): Promise<Info | undefined>
     context(input: { sessionID: string }): Promise<unknown[]>
+    prompt(input: { sessionID: string; text: string; metadata?: Record<string, unknown> }): Promise<unknown>
   }
 }
 
-/** The turn-end handler: hand the session to the gate so it logs the reply, and send nothing. */
+/** The turn-end handler: hand the session to the script, and send the commit check's prompt when it prints one. */
 export function gateOnTurnEnd(ctx: Ctx) {
-  return async (sessionID: string): Promise<"passed" | "error"> => {
+  return async (sessionID: string): Promise<"passed" | "sent" | "error"> => {
     try {
       const info = await ctx.session.get({ sessionID })
       const messages = (await ctx.session.context({ sessionID })) ?? []
-      const result = await runGate(JSON.stringify({ session: sessionID, parent: info?.parentID ?? null, messages }))
-      if (result.code === 0) return "passed"
+      const directory = info?.location?.directory ?? info?.directory ?? null
+      const result = await runGate(JSON.stringify({ session: sessionID, parent: info?.parentID ?? null, directory, messages }))
+      if (result.code === 0) {
+        if (!result.out.trim()) return "passed"
+        const back = JSON.parse(result.out) as { text: string; metadata?: Record<string, unknown> }
+        await ctx.session.prompt({ sessionID, text: back.text, metadata: back.metadata })
+        return "sent"
+      }
       logError({ session: sessionID, error: `gate exit ${result.code}: ${(result.err || result.out).trim().slice(0, 300)}` })
       return "error"
     } catch (error) {
