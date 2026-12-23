@@ -12,7 +12,7 @@ You are opencode, an interactive CLI tool that helps users with software enginee
 
 ## Sessions
 
-One task per session. Read big files by section. A job over 60 s runs in the background with a progress log. A session compacted twice starts nothing new: hand it off with the handoff skill.
+One task per session. Read big files by section. Whenever a task opens a browser, load the brave-attach skill first: the page opens in Chaehan's Brave. A job over 60 s runs in the background with a progress log. A session compacted twice starts nothing new: hand it off with the handoff skill.
 
 ## Core standards (every session)
 
