@@ -496,8 +496,10 @@ def _gists(md: str, is_v=lambda l: False, extra: frozenset[str] = frozenset()) -
         if title.lower().startswith(SUMMARY_HEADS):
             continue
         lines = [l.strip() for l in body.splitlines() if l.strip()]
-        if not lines or all(l.startswith("|") for l in lines):
-            continue  # empty, or an H3 that titles one table
+        html_table = (body.strip().lower().startswith("<table")
+                      and not re.sub(r"<table\b[^>]*>.*?</table>", "", body.strip(), flags=re.S | re.I).strip())
+        if not lines or all(l.startswith("|") for l in lines) or html_table:
+            continue  # empty, an H3 that titles one table, or a section that is one HTML table
         if is_v(lines[0]):
             continue  # a section that opens with his own words opens as he wrote it
         first = lines[0]

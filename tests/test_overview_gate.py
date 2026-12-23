@@ -497,3 +497,17 @@ def test_person_lets_her_lead_and_keeps_the_seven_item_cap() -> None:
     assert any(f.startswith("T12") for f in dated)
     worse = md.replace("She makes dry jokes.", "The jokes, rather than the stories, carry her.")
     assert any("contrast" in f for f in gate.check(worse, None, note=True, person="Yuna Kim"))
+
+
+FRUIT_TABLE = ('<table><tr><td colspan="3">Fruit</td></tr>'
+               '<tr><td>Apple</td><td>2026-12-20</td><td>3</td></tr></table>')
+
+
+def test_a_section_that_is_one_html_table_opens_without_a_sentence() -> None:
+    draft = f"## Fruit bought\n{FRUIT_TABLE}\n"
+    assert not any(f.startswith("T13") for f in gate.check(draft, note=True))
+
+
+def test_an_html_table_with_a_bullet_under_it_still_needs_an_opening_sentence() -> None:
+    draft = f"## Fruit bought\n{FRUIT_TABLE}\n- Apples keep two weeks.\n"
+    assert any(f.startswith("T13") for f in gate.check(draft, note=True))
