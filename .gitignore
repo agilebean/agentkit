@@ -219,5 +219,7 @@ __marimo__/
 .DS_Store
 .memory/
 
-# Node
-node_modules/
+# Node: a plugin's packages sit in .packages/, with node_modules a link to them,
+# so Claude Duet's file search skips them (2026-12-23)
+node_modules
+.packages/
