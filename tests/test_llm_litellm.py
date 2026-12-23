@@ -222,6 +222,10 @@ def _claude_run(stdout: str = "", *, returncode: int = 0, stderr: str = ""):
     return fake_run, seen
 
 
+def _enable_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "1")
+
+
 class TestClaudeHaikuFallback:
     def _no_go_key(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
@@ -229,6 +233,7 @@ class TestClaudeHaikuFallback:
         monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json")
 
     def test_go_failure_falls_back_to_haiku(self, monkeypatch: pytest.MonkeyPatch):
+        _enable_fallback(monkeypatch)
         monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
         fake, seen = _claude_run(_claude_json("fallback text"))
         records: list[dict] = []
@@ -245,6 +250,7 @@ class TestClaudeHaikuFallback:
         assert records[0]["error"] is None
 
     def test_no_go_key_goes_to_haiku(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        _enable_fallback(monkeypatch)
         self._no_go_key(tmp_path, monkeypatch)
         fake, seen = _claude_run(_claude_json("from haiku"))
         records: list[dict] = []
@@ -260,6 +266,7 @@ class TestClaudeHaikuFallback:
         assert records[0]["cost_usd"] == 0.0
 
     def test_both_failing_names_both_failures(self, monkeypatch: pytest.MonkeyPatch):
+        _enable_fallback(monkeypatch)
         monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
         fake, _ = _claude_run("", returncode=1, stderr="haiku broke")
         with patch("agentkit.llm._litellm._post_completion", side_effect=RuntimeError("Go API unavailable")):
@@ -302,7 +309,12 @@ class TestClaudeHaikuFallback:
         assert "--setting-sources=" in seen["cmd"]
         i = seen["cmd"].index("--system-prompt")
         assert "SYS-TEXT" in seen["cmd"][i + 1]
-        allowed = {"HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", "TERM"}
+        allowed = {
+            "HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", "TERM",
+            "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY",
+            "https_proxy", "http_proxy", "no_proxy", "all_proxy",
+            "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+        }
         assert "ANTHROPIC_API_KEY" not in seen["env"]
         assert set(seen["env"]) <= allowed
 
@@ -314,15 +326,152 @@ class TestClaudeHaikuFallback:
                 _complete_via_claude([{"role": "user", "content": "hi"}])
         assert "ANTHROPIC_API_KEY" not in seen["env"]
 
-    def test_image_part_raises(self, monkeypatch: pytest.MonkeyPatch):
+    def test_proxy_variables_reach_the_command_and_anthropic_key_does_not(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY",
+                  "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"):
+            monkeypatch.setenv(k, f"value-{k}")
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
+        fake, seen = _claude_run(_claude_json("ok"))
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}])
+        for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY",
+                  "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"):
+            assert seen["env"][k] == f"value-{k}"
+        assert "ANTHROPIC_API_KEY" not in seen["env"]
+
+    def test_pdf_part_becomes_a_document_block_on_stdin_and_stream_result_is_read(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        result = {
+            "type": "result",
+            "subtype": "success",
+            "result": "read the invoice",
+            "is_error": False,
+            "usage": {"input_tokens": 10, "cache_creation_input_tokens": 0,
+                      "cache_read_input_tokens": 0, "output_tokens": 5},
+        }
+        stdout = "\n".join([
+            json.dumps({"type": "system", "subtype": "init"}),
+            json.dumps({"type": "assistant", "message": {"content": []}}),
+            json.dumps(result),
+        ]) + "\n"
+        fake, seen = _claude_run(stdout)
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "Read this"},
+                        {"type": "image_url",
+                         "image_url": {"url": "data:application/pdf;base64,QUJD"}},
+                    ],
+                }])
+        assert resp.choices[0].message.content == "read the invoice"
+        cmd = seen["cmd"]
+        assert cmd[cmd.index("--input-format") + 1] == "stream-json"
+        assert "--verbose" in cmd
+        assert cmd[cmd.index("--output-format") + 1] == "stream-json"
+        sent = json.loads(seen["input"])
+        assert sent == {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Read this"},
+                    {"type": "document",
+                     "source": {"type": "base64", "media_type": "application/pdf",
+                                "data": "QUJD"}},
+                ],
+            },
+        }
+
+    def test_image_part_becomes_an_image_block_with_message_labels(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        result = {"type": "result", "result": "looked", "is_error": False,
+                  "usage": {"input_tokens": 1, "output_tokens": 1}}
+        fake, seen = _claude_run(json.dumps(result) + "\n")
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([
+                    {"role": "user", "content": [
+                        {"type": "image_url",
+                         "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}},
+                    ]},
+                    {"role": "assistant", "content": "seen"},
+                ])
+        assert resp.choices[0].message.content == "looked"
+        sent = json.loads(seen["input"])
+        assert sent["message"]["content"] == [
+            {"type": "text", "text": "User:"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                         "data": "iVBORw0KGgo="}},
+            {"type": "text", "text": "Assistant:"},
+            {"type": "text", "text": "seen"},
+        ]
+
+    def test_http_image_url_raises(self, monkeypatch: pytest.MonkeyPatch):
         with patch("agentkit.llm._litellm.subprocess.run",
                    side_effect=AssertionError("must not run")):
             with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
-                with pytest.raises(LLMError, match="text only"):
+                with pytest.raises(LLMError, match="data URL"):
                     _complete_via_claude([{
                         "role": "user",
-                        "content": [{"type": "image_url", "image_url": {"url": "x"}}],
+                        "content": [{"type": "image_url",
+                                     "image_url": {"url": "https://example.com/a.png"}}],
                     }])
+
+    def test_unsupported_media_type_raises(self, monkeypatch: pytest.MonkeyPatch):
+        with patch("agentkit.llm._litellm.subprocess.run",
+                   side_effect=AssertionError("must not run")):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                with pytest.raises(LLMError):
+                    _complete_via_claude([{
+                        "role": "user",
+                        "content": [{"type": "image_url",
+                                     "image_url": {"url": "data:audio/mpeg;base64,QUJD"}}],
+                    }])
+
+    def test_switch_off_does_not_call_haiku(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "0")
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        hits: list[str] = []
+
+        def never(*args, **kwargs):
+            hits.append("called")
+            raise AssertionError("switch is off")
+
+        with patch("agentkit.llm._litellm._post_completion",
+                   side_effect=RuntimeError("Go API unavailable")):
+            with patch("agentkit.llm._litellm.subprocess.run", side_effect=never):
+                with patch("agentkit.llm._litellm.shutil.which", side_effect=never):
+                    with pytest.raises(LLMError) as exc:
+                        complete([{"role": "user", "content": "hi"}], alias="fast")
+        assert hits == []
+        assert "Go API unavailable" in str(exc.value)
+        assert "Claude Haiku" not in str(exc.value)
+
+    def test_switch_off_without_go_key_raises_the_go_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "0")
+        self._no_go_key(tmp_path, monkeypatch)
+        hits: list[str] = []
+
+        def never(*args, **kwargs):
+            hits.append("called")
+            raise AssertionError("switch is off")
+
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=never):
+            with patch("agentkit.llm._litellm.shutil.which", side_effect=never):
+                with pytest.raises(LLMError) as exc:
+                    complete([{"role": "user", "content": "hi"}], alias="fast")
+        assert hits == []
+        assert "OpenCode Go API key" in str(exc.value)
+        assert "Claude Haiku" not in str(exc.value)
 
     def test_is_error_raises_with_result(self, monkeypatch: pytest.MonkeyPatch):
         fake, _ = _claude_run(_claude_json("the model refused", is_error=True))

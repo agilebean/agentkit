@@ -48,7 +48,16 @@ _LOCAL_MODEL_DEFAULT = "mlx-community/Qwen3.5-4B-MLX-4bit"
 # Claude Code fallback on Chaehan's Claude plan (no Anthropic API key)
 CLAUDE_FALLBACK_MODEL = "claude-haiku-5-5"
 _CLAUDE_TIMEOUT_S = 300
-_CLAUDE_ENV_KEYS = ("HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", "TERM")
+# The Claude Code sandbox reaches the network only through the proxy variables:
+# without them `claude` hung until the 300 s limit (2 s with them, measured
+# 2026-12-24). ANTHROPIC_* stays out so no API key can bill a call.
+_CLAUDE_ENV_KEYS = (
+    "HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", "TERM",
+    "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY",
+    "https_proxy", "http_proxy", "no_proxy", "all_proxy",
+    "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+)
+_IMAGE_MEDIA_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 
 # ---------------------------------------------------------------------------
 # Auth resolution
@@ -349,6 +358,70 @@ def _claude_content_text(content: Any) -> str:
     )
 
 
+def _has_non_text_part(content: Any) -> bool:
+    if not isinstance(content, list):
+        return False
+    for part in content:
+        if isinstance(part, str):
+            continue
+        if isinstance(part, dict) and part.get("type") == "text":
+            continue
+        return True
+    return False
+
+
+def _stream_part(part: Any) -> dict[str, Any]:
+    if isinstance(part, str):
+        return {"type": "text", "text": part}
+    if not isinstance(part, dict):
+        raise LLMError(
+            "the Claude Haiku fallback takes text, image and PDF parts only, "
+            f"not {type(part).__name__}"
+        )
+    if part.get("type") == "text":
+        return {"type": "text", "text": str(part.get("text") or "")}
+    if part.get("type") == "image_url":
+        image = part.get("image_url")
+        url = image.get("url") if isinstance(image, dict) else image if isinstance(image, str) else None
+        if not isinstance(url, str) or not url.startswith("data:"):
+            raise LLMError(
+                f"the Claude Haiku fallback takes a data URL for image_url, not {url!r}"
+            )
+        header, sep, data = url.partition(",")
+        if not sep:
+            raise LLMError("the Claude Haiku fallback takes a base64 data URL for image_url")
+        fields = header[len("data:"):].split(";")
+        media_type = fields[0].strip().lower()
+        if "base64" not in [f.strip().lower() for f in fields[1:]]:
+            raise LLMError("the Claude Haiku fallback takes a base64 data URL for image_url")
+        source = {"type": "base64", "media_type": media_type, "data": data}
+        if media_type == "application/pdf":
+            return {"type": "document", "source": source}
+        if media_type in _IMAGE_MEDIA_TYPES:
+            return {"type": "image", "source": source}
+        raise LLMError(
+            "the Claude Haiku fallback takes only PDF, PNG, JPEG, GIF or WebP data URLs, "
+            f"not {media_type!r}"
+        )
+    raise LLMError(
+        "the Claude Haiku fallback takes text, image and PDF parts only, "
+        f"not a part of type {part.get('type')!r}"
+    )
+
+
+def _stream_content(content: Any) -> list[dict[str, Any]]:
+    if content is None:
+        return []
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    if isinstance(content, list):
+        return [_stream_part(p) for p in content]
+    raise LLMError(
+        "the Claude Haiku fallback takes text, image and PDF parts only, "
+        f"not content of type {type(content).__name__}"
+    )
+
+
 def _complete_via_claude(
     messages: list[dict[str, Any]], *, json_mode: bool = False
 ) -> SimpleNamespace:
@@ -362,14 +435,15 @@ def _complete_via_claude(
         raise LLMError("claude command not found")
 
     system_parts: list[str] = []
-    chat: list[dict[str, str]] = []
+    chat: list[tuple[str, Any]] = []
     for m in messages:
         role = str(m.get("role", "user"))
-        text = _claude_content_text(m.get("content"))
+        content = m.get("content")
         if role == "system":
-            system_parts.append(text)
+            system_parts.append(_claude_content_text(content))
         else:
-            chat.append({"role": role, "text": text})
+            chat.append((role, content))
+    has_media = any(_has_non_text_part(content) for _, content in chat)
 
     system = "\n\n".join(p for p in system_parts if p).strip()
     if not system:
@@ -379,14 +453,25 @@ def _complete_via_claude(
             "\n\nAnswer with one JSON value and nothing else: no code fence, no commentary."
         )
 
-    if len(chat) == 1 and chat[0]["role"] == "user":
-        prompt = chat[0]["text"]
+    if has_media:
+        content_list: list[dict[str, Any]] = []
+        labelled = len(chat) > 1 or (len(chat) == 1 and chat[0][0] != "user")
+        for role, content in chat:
+            if labelled:
+                label = "User" if role == "user" else "Assistant" if role == "assistant" else role.capitalize()
+                content_list.append({"type": "text", "text": f"{label}:"})
+            content_list.extend(_stream_content(content))
+        prompt: Any = json.dumps(
+            {"type": "user", "message": {"role": "user", "content": content_list}},
+            ensure_ascii=False,
+        ) + "\n"
+    elif len(chat) == 1 and chat[0][0] == "user":
+        prompt = _claude_content_text(chat[0][1])
     else:
         blocks = []
-        for m in chat:
-            role = m["role"]
+        for role, content in chat:
             label = "User" if role == "user" else "Assistant" if role == "assistant" else role.capitalize()
-            blocks.append(f"{label}: {m['text']}")
+            blocks.append(f"{label}: {_claude_content_text(content)}")
         prompt = "\n\n".join(blocks)
 
     cmd = [
@@ -398,9 +483,12 @@ def _complete_via_claude(
         "--disable-slash-commands",
         "--setting-sources=",
         "--no-session-persistence",
-        "--output-format", "json",
-        "--system-prompt", system,
     ]
+    if has_media:
+        cmd += ["--input-format", "stream-json", "--verbose", "--output-format", "stream-json"]
+    else:
+        cmd += ["--output-format", "json"]
+    cmd += ["--system-prompt", system]
     # Only these variables reach the command, so no ANTHROPIC_API_KEY can bill a call.
     env = {k: os.environ[k] for k in _CLAUDE_ENV_KEYS if k in os.environ}
     workdir = tempfile.mkdtemp(prefix="agentkit-claude-")
@@ -427,17 +515,30 @@ def _complete_via_claude(
     stderr = proc.stderr or ""
     data: dict[str, Any] | None = None
     result_text = ""
-    try:
-        parsed = json.loads(stdout)
-        if isinstance(parsed, list):
-            parsed = parsed[-1] if parsed else None
-        if isinstance(parsed, dict):
-            data = parsed
-            result_text = str(parsed.get("result") or "")
-        else:
-            raise ValueError("not a JSON object")
-    except (ValueError, TypeError):
-        data = None
+    if has_media:
+        for raw in stdout.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and obj.get("type") == "result":
+                data = obj
+                result_text = str(obj.get("result") or "")
+    else:
+        try:
+            parsed = json.loads(stdout)
+            if isinstance(parsed, list):
+                parsed = parsed[-1] if parsed else None
+            if isinstance(parsed, dict):
+                data = parsed
+                result_text = str(parsed.get("result") or "")
+            else:
+                raise ValueError("not a JSON object")
+        except (ValueError, TypeError):
+            data = None
 
     def detail() -> str:
         return (result_text or stderr or stdout)[:300]
@@ -529,6 +630,11 @@ def complete(
                 )
                 resp = _post_completion(**kwargs)
             except Exception as go_exc:
+                # Test suites of the repositories that use agentkit reached the real
+                # Haiku through unmocked calls on 2026-12-24; AGENTKIT_LLM_FALLBACK=0
+                # keeps them off it and raises the OpenCode Go error alone.
+                if os.environ.get("AGENTKIT_LLM_FALLBACK") == "0":
+                    raise LLMError(str(go_exc)) from go_exc
                 try:
                     resp = _complete_via_claude(messages, json_mode=json_mode)
                 except Exception as claude_exc:

@@ -24,6 +24,9 @@ import pytest
 # in an isolated pytest.
 pytest_plugins = ["pytester", "agentkit.testing.hostguard"]
 
+# No test may reach the real Claude Haiku fallback through an unmocked call.
+os.environ["AGENTKIT_LLM_FALLBACK"] = "0"
+
 HANJI = "/Applications/Hanji.app/Contents/MacOS/hanji"
 SOCRATES = Path(os.environ.get("NOTE_BUILD_SOCRATES") or Path.home() / "Software" / "Prototypes" / "socrates")
 DATA = Path(os.environ.get("HUMAN_QUALITY_DATA") or SOCRATES / "agent" / "quality" / "data")
