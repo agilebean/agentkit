@@ -63,6 +63,11 @@ The default token is the primary, so an unnamed request needs no override. When
 the named mailbox's token is dead, report `invalid_grant` for that address and
 stop: never read the other mailbox in its place.
 
+- **The connector's `reply` re-attaches the images of the quoted mail.** The
+  recipient's own logo and spacer went back to Booking.com as two PNG files on
+  2026-12-23, although the call named no attachment. After a reply, read the
+  sent message's parts; the report to Chaehan names any file it carries.
+
 ## Re-consent the OAuth token
 
 Run when the read path reports `invalid_grant`.
