@@ -147,7 +147,7 @@ none, so it needs no dry run; `--dry-run` writes the Markdown without creating.
 Pass the report on as it is.
 
 Each note goes into the Hanji notebook named like its Evernote notebook, else
-Inbox; `--notebook` sets one for all of them. A copy does not follow later
+Inbox; `--notebook` sets one for all of them, by name or id. When two Hanji notebooks share the name, nothing is written and the report lists their ids: run it again with `--notebook <id>`. A copy does not follow later
 Evernote edits.
 
 ## What Hanji cannot do yet

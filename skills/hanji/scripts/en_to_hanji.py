@@ -17,8 +17,8 @@ is also written to <out>/report.md.
     en_to_hanji.py convert NOTE.json [--files DIR]     # a saved get_note result as Markdown, offline
 
 The Evernote note is only read, never changed or deleted. A note goes into the
-Hanji notebook named by --notebook, else the one named like its Evernote
-notebook, else Inbox. A title already in Hanji is skipped.
+Hanji notebook named by --notebook (by name or id), else the one named like its
+Evernote notebook, else Inbox. A title already in Hanji is skipped.
 """
 from __future__ import annotations
 
@@ -463,12 +463,22 @@ def download(url: str, dest: Path) -> bytes:
     return data
 
 
-def notebook_for(name: str | None, hanji_books: list[str], forced: str | None) -> str:
+def notebook_for(name: str | None, hanji_books: list[dict],
+                 forced: str | None) -> tuple[dict | None, str | None]:
     if forced:
-        return forced
-    if name and name in hanji_books:
-        return name
-    return FALLBACK_NOTEBOOK
+        hit = next((b for b in hanji_books if b["id"] == forced), None)
+        if hit:
+            return hit, None
+    want = forced or (name if name and any(b["name"] == name for b in hanji_books) else FALLBACK_NOTEBOOK)
+    hits = [b for b in hanji_books if b["name"] == want]
+    if len(hits) == 1:
+        return hits[0], None
+    if not hits:
+        names = ", ".join(dict.fromkeys(b["name"] for b in hanji_books))
+        return None, f"Hanji has no notebook '{want}' (it has {names})"
+    ids = ", ".join(f"{b['id']} ({b['count']} notes)" for b in hits)
+    return None, (f"Hanji has {len(hits)} notebooks named '{want}'; run again with --notebook "
+                  f"and one of their ids: {ids}")
 
 
 def run_import(payload: dict, out: Path, db: str | None, forced_nb: str | None, dry: bool) -> str:
@@ -478,7 +488,7 @@ def run_import(payload: dict, out: Path, db: str | None, forced_nb: str | None, 
     for h in (find_key(payload.get("notebooks"), "hits") or []):
         if isinstance(h, dict) and h.get("notebookId"):
             nb_names[h["notebookId"]] = h.get("label") or h.get("name")
-    books = [b["name"] for b in json.loads(hanji(db, "--json", "notebook", "list").stdout or "[]")]
+    books = json.loads(hanji(db, "--json", "notebook", "list").stdout or "[]")
     blocks, moved = [], 0
     for i, r in enumerate(payload.get("notes", []), 1):
         title = r.get("title", "?")
@@ -543,11 +553,11 @@ def run_import(payload: dict, out: Path, db: str | None, forced_nb: str | None, 
         md_path = folder / "note.md"
         md_path.write_text(md, encoding="utf-8")
         ev_nb = nb_names.get(find_key(note, "notebookId"))
-        nb = notebook_for(ev_nb, books, forced_nb)
-        where = f"Evernote notebook {ev_nb or 'unknown'}, {len(files)} file(s); Hanji notebook {nb}"
-        if nb not in books:
-            b.append(f"Not moved: Hanji has no notebook {nb!r} (it has {', '.join(books)}).")
+        nb, problem = notebook_for(ev_nb, books, forced_nb)
+        if problem:
+            b.append(f"Not moved: {problem}.")
             continue
+        where = f"Evernote notebook {ev_nb or 'unknown'}, {len(files)} file(s); Hanji notebook {nb['name']}"
         found = helper(db, "find", title)
         if found.returncode in (0, 5):
             b.append(f"Not moved: Hanji already has a note with this title ({found.stdout.strip()[:120]}).")
@@ -556,7 +566,7 @@ def run_import(payload: dict, out: Path, db: str | None, forced_nb: str | None, 
             b.append(f"Dry run: would create it; {where}. Markdown: {md_path}")
             b += [f"- Changes: {c}." for c in changes]
             continue
-        args = ["create", "--notebook", nb, "--title", title, "--file", str(md_path)]
+        args = ["create", "--notebook", nb["id"], "--title", title, "--file", str(md_path)]
         for t in tag_names(note):
             args += ["--tag", t]
         res = helper(db, *args)
@@ -694,7 +704,7 @@ def main(argv=None) -> int:
         else:
             p.add_argument("--port", type=int, required=True)
         p.add_argument("--out")
-        p.add_argument("--notebook", help="the Hanji notebook for every note")
+        p.add_argument("--notebook", help="the Hanji notebook for every note, by name or id")
         p.add_argument("--db", help="a Hanji database other than the app's (tests)")
         p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("convert")

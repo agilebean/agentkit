@@ -94,6 +94,42 @@ def test_words_compare_evernote_text_with_hanji_text() -> None:
     assert eh.enml_words('<div><span style="color:red">분</span>이십니다</div>') == eh.words("분이십니다")
 
 
+def test_notebook_for_forced_id_wins_over_a_shared_name() -> None:
+    books = [{"id": "a1", "name": "Fruit", "count": 2}, {"id": "b2", "name": "Fruit", "count": 0},
+             {"id": "c3", "name": "Inbox", "count": 1}]
+    assert eh.notebook_for(None, books, "b2") == (books[1], None)
+
+
+def test_notebook_for_forced_name_picks_its_notebook() -> None:
+    books = [{"id": "a1", "name": "Travel", "count": 3}, {"id": "b2", "name": "Fruit", "count": 0}]
+    assert eh.notebook_for("Travel", books, "Fruit") == (books[1], None)
+
+
+def test_notebook_for_evernote_name_picks_its_namesake() -> None:
+    books = [{"id": "a1", "name": "Travel", "count": 3}, {"id": "b2", "name": "Fruit", "count": 0}]
+    assert eh.notebook_for("Fruit", books, None) == (books[1], None)
+
+
+def test_notebook_for_unknown_evernote_name_falls_back_to_inbox() -> None:
+    books = [{"id": "a1", "name": "Travel", "count": 3}, {"id": "b2", "name": "Inbox", "count": 0}]
+    assert eh.notebook_for("Nowhere", books, None) == (books[1], None)
+
+
+def test_notebook_for_two_notebooks_with_one_name_returns_a_problem() -> None:
+    books = [{"id": "a1", "name": "Inbox", "count": 2}, {"id": "b2", "name": "Inbox", "count": 0}]
+    nb, problem = eh.notebook_for(None, books, None)
+    assert nb is None and "2 notebooks named 'Inbox'" in problem
+    assert "a1 (2 notes)" in problem and "b2 (0 notes)" in problem
+
+
+def test_notebook_for_forced_value_matching_nothing_lists_the_names() -> None:
+    books = [{"id": "a1", "name": "Travel", "count": 3}, {"id": "b2", "name": "Fruit", "count": 0},
+             {"id": "c3", "name": "Inbox", "count": 1}]
+    nb, problem = eh.notebook_for(None, books, "zz")
+    assert nb is None and "'zz'" in problem
+    assert all(name in problem for name in ("Travel", "Fruit", "Inbox"))
+
+
 @needs_hanji
 @needs_socrates
 def test_import_creates_the_note_and_checks_it_against_evernote(tmp_path) -> None:
@@ -112,6 +148,24 @@ def test_import_creates_the_note_and_checks_it_against_evernote(tmp_path) -> Non
     assert (tmp_path / "out/report.md").read_text() == rep
     again = eh.run_import(payload, tmp_path / "out2", db, None, False)
     assert "Hanji already has a note with this title" in again
+
+
+@needs_hanji
+@needs_socrates
+def test_import_with_a_forced_notebook_id_puts_the_note_there(tmp_path) -> None:
+    db = str(tmp_path / "notes.db")
+    for name in ("Travel", "Fruit"):
+        subprocess.run([HANJI, "--db", db, "--json", "notebook", "create", name], check=True, capture_output=True)
+    listed = subprocess.run([HANJI, "--db", db, "--json", "notebook", "list"], check=True, capture_output=True,
+                            text=True).stdout
+    fruit = next(nb["id"] for nb in json.loads(listed) if nb["name"] == "Fruit")
+    _, _, payload = fixture(tmp_path)
+    rep = eh.run_import(payload, tmp_path / "out", db, fruit, False)
+    assert "Moved 1 of 2 notes" in rep
+    assert "Hanji notebook Fruit" in rep
+    notes = json.loads(subprocess.run([HANJI, "--db", db, "--json", "note", "list", "--notebook", "Fruit",
+                                       "--limit", "0"], check=True, capture_output=True, text=True).stdout)
+    assert [n["title"] for n in notes] == ["2026-11-07 Move test"]
 
 
 @needs_hanji
