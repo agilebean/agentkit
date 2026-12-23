@@ -2312,6 +2312,8 @@ Failure mode: one item set split into one list per option.
 
 Three or more competing providers, services, tools or websites are always a table, never a bullet list, and each provider's name is a hyperlink to its website (`[Name](https://...)`), so the reader can open the option he picks from the row itself. Defaults the rows share ("door-to-door, customs included, destination Seoul") are declared once above the table; a column the default covers entirely is deleted, and only deviations appear in the rows.
 
+A place in Korea (a restaurant, a pool, a business) is identified on Naver Map, and its map link goes to Naver Map, because other maps lead to the wrong place there. Everywhere else the evernote skill's Google Maps link holds. A source link stands on one short word such as "pool:", never on a whole fact. What is still unknown about the place is yours to find, and a call or a check is never handed to Chaehan. When your tools refuse Naver, the brave-attach skill says what to do (Chaehan, 2026-12-23).
+
 Every row also states why it is there — see rule 68.
 
 Neighbours: rules 48 and 68.
@@ -2509,6 +2511,9 @@ loads onto the machine.
   context only for a case that failed. While a change is iterated, each case
   gets one sample, since the first sample gave the five-sample verdict on 95%
   to 97% of 620 replayed turns; the full sample count runs once, at acceptance.
+- Running work moves to the model and effort Chaehan names. When the running
+  session cannot change its model or its effort, start a new session on that
+  setting, hand the work over and end the old one (Chaehan, 2026-12-23).
 - **Weight budget per call.** One browser page carries at most one slide at the
   render scale (960x540 CSS px, device scale 2 gives 1920x1080 px). Never build
   a contact sheet from full-size renders: render each page small and downscale
@@ -2675,6 +2680,7 @@ Sending is irreversible and lands with a third party. Before the agent sends any
 - **They has read the exact text.** "Send it" authorizes the draft they saw, not a variant of it. If anything changes after that point, the changed version comes back to them before it goes.
 - **Every field the recipient needs is filled.** A letter or form to an authority wants the identifiers, dates, addresses and numbers that let the recipient match the case. When the agent does not hold one, it asks for it. It never drops the field, never replaces it with "available on request", and never guesses. A message missing the field that makes it actionable has not been sent; it has been filed.
 - **A step Chaehan does in person names the same fields.** A note that tells Chaehan to post or submit a document at a counter writes out every field the counter asks for, ready to copy: the addressee and the sender with their postal codes, and the service to ask for (내용증명 with 배달증명). A short name such as ㈜선우 leaves Chaehan to look the rest up at the window (failure 283).
+- A document is checked against every requirement before you recommend it. When a form, a verification or an office asks Chaehan for a document, list each field it must show, search every place where such a document may lie, open each candidate and compare it field by field. Recommend one that shows them all. When none does, name the field each one lacks, so Chaehan never has to find the mismatch (Chaehan, 2026-12-23).
 
 Official recipients raise the bar: for tax authorities, immigration authorities, banks and registries, collect the field list before drafting, from the office's own instructions or the blank form, and hold the send until each field is filled or the user has decided to omit that one.
 
@@ -6147,6 +6153,8 @@ Failure mode: 2026-11-30, a virtualfriend.chat consent was sent to the default b
 A document lives in the folder of its purpose and never in a loose pile. In socrates, `decisions/` holds the decisions Chaehan made, `matters/` the letters, filings, positions, scripts and evidence for one real-world matter (a tax authority, a refund claim), `research/` the analyses written for Chaehan to read, `life/` the life overviews and challenges that their skills write, `stocks/` the stock reviews, and `agent/` how the agents are built and corrected: `failures.md` and `wording cases.md` at its root, and `plans/`, `records/`, `reference/`, `lessons/`, `quality/`, `usage/` and `guards/` below. `projects/` holds code and course material. In agentkit, `docs/` holds `plans/` (living plans), `runbooks/`, `reports/` (the report of a runbook), `analyses/`, `archive/` (retired plans) and `virtualfriend/` (until that repository exists on this Mac). A kind of document that recurs three times gets a folder of its own, and a document that fits no folder is a sign to name the folder, never to add a loose file.
 
 Names follow Chaehan's decision of 2026-11-23: `YYYY-MM-DD <words>.md`, lowercase words separated by spaces, no dashes. A folder that names the kind makes a kind word at the end optional, and three or more files of one work share a folder named for it.
+
+In Chaehan's Google Drive the files of one job go into one folder named for that job. Read the existing folders first and create it inside the one that fits best. A loose file or a new folder at the top level is wrong there (Chaehan, 2026-12-22: "you shouldn't create a random folder").
 
 Every folder of documents has an `index.md` written by `scripts/docs_index.py <folder> --write`, and `--check` finds a stale one. The index is rewritten in the commit that adds, moves or deletes a document, and an agent looks in the index of the repository it works in before it searches.
 
