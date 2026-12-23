@@ -694,6 +694,43 @@ def test_the_write_run_takes_its_folder_from_the_environment_and_its_verdict_fro
     assert r.written and not r.verified
 
 
+def _note_test_module_and_args(tmp_path):
+    import importlib.util as u
+    import types
+    spec = u.spec_from_file_location("note_test", Path(nb.__file__).with_name("note_test.py"))
+    nt = u.module_from_spec(spec)
+    spec.loader.exec_module(nt)
+    args = types.SimpleNamespace(out=str(tmp_path / "run"), session=None, build=str(tmp_path), expect=None)
+    return nt, args
+
+
+def test_a_result_written_at_once_counts_though_the_file_clock_lags(tmp_path, monkeypatch) -> None:
+    # On the Ubuntu runner the kernel stamps a file with a clock that lags time.time() by some milliseconds,
+    # so a result written right after the run starts looked older than the run (GitHub run 51253227094).
+    import types
+    nt, args = _note_test_module_and_args(tmp_path)
+    real = nt.time.time
+    monkeypatch.setattr(nt, "time", types.SimpleNamespace(time=lambda: real() + 0.05))
+    r = nt.Run(args)
+    r.say = lambda *x: None
+    (tmp_path / "write_result.txt").write_text('{"guid": "g", "written": true}\nPASS\n')
+    r.check_build()
+    assert r.written and r.verified
+
+
+def test_a_result_left_by_an_earlier_run_does_not_count(tmp_path) -> None:
+    import os
+    nt, args = _note_test_module_and_args(tmp_path)
+    f = tmp_path / "write_result.txt"
+    f.write_text('{"guid": "g", "written": true}\nPASS\n')
+    old = nt.time.time() - 3600
+    os.utime(f, (old, old))
+    r = nt.Run(args)
+    r.say = lambda *x: None
+    r.check_build()
+    assert not r.written
+
+
 @needs_socrates
 def test_photos_the_write_put_at_the_top_in_divs_stay_at_the_top_on_the_next_write(tmp_path, monkeypatch, capsys) -> None:
     import hashlib

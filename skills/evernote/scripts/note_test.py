@@ -301,6 +301,9 @@ class Run:
         self.last_text = ""
         self.written = self.verified = False
         self.t0 = time.time()
+        started = self.out / "started"
+        started.write_text("", encoding="utf-8")
+        self.started_ns = started.stat().st_mtime_ns
         self.server: Server | None = None
         self.run_ticks: list[float] = []  # times of the lines `opencode run` printed
 
@@ -518,10 +521,13 @@ class Run:
         self.say(f"DONE exit {code} ({why}); report {self.out / 'report.md'}")
         return code
 
+    def fresh(self, p: Path) -> bool:
+        """True when p is a file written during this run: both stamps come from the file system's clock."""
+        return p.is_file() and p.stat().st_mtime_ns >= self.started_ns
+
     def expected(self) -> bool:
         """Every file --expect names exists, is not empty and was written during this run."""
-        return all(p.is_file() and p.stat().st_size and p.stat().st_mtime > self.t0
-                   for p in map(Path, self.a.expect or []))
+        return all(self.fresh(p) and p.stat().st_size for p in map(Path, self.a.expect or []))
 
     def check_build(self) -> None:
         """Read the outcome from the build folder: opencode can move a slow write out of the event stream."""
@@ -532,7 +538,7 @@ class Run:
         if not self.a.build:
             return
         res = Path(self.a.build) / "write_result.txt"
-        if res.exists() and res.stat().st_mtime > self.t0:
+        if self.fresh(res):
             # The bridge's own verdict: the text verify and the photo checks of this write.
             out = res.read_text(encoding="utf-8")
             self.written = '"written": true' in out
@@ -540,7 +546,7 @@ class Run:
             self.say(f"build folder: written, {out.strip().splitlines()[-1][:160]}")
             return
         back = Path(self.a.build) / "readback.md"
-        if back.exists() and back.stat().st_mtime > self.t0:
+        if self.fresh(back):
             self.written = True
             r = subprocess.run([sys.executable, str(Path(__file__).with_name("note_build.py")), "verify",
                                 self.a.build, str(back)], capture_output=True, text=True,
