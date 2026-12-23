@@ -1080,7 +1080,12 @@ def check_as_is(d: Path) -> int:
         (d / "draft.md").write_text(draft, encoding="utf-8")
     _imgs, text, errs = local_images(draft)
     # The read-back is checked against this text; photo lines leave it, since their paths are no facts.
-    (d / "original.md").write_text(text, encoding="utf-8")
+    # The converter writes a table back as markdown, so the HTML table's tag numbers (widths) are no facts:
+    # original.md holds the table as the read-back shows it, while the draft's text is checked as it stands.
+    original = re.sub(r"<table\b.*?</table>",
+                      lambda m: enml_module().enml_to_markdown("<en-note>" + m.group(0) + "</en-note>"),
+                      text, flags=re.S | re.I)
+    (d / "original.md").write_text(original, encoding="utf-8")
     if not any(line.startswith("## ") for line in text.splitlines()):
         print(f"The draft carries no '## ' heading, so every section name would arrive as body text and the note "
               f"would show no formatting at all. Give every section an H2 ('## Summary', '## What the swelling is') "

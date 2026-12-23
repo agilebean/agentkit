@@ -583,6 +583,44 @@ def test_an_as_is_draft_with_the_title_as_its_first_heading_is_written_without_i
     assert "error" not in plan and "<h1>" not in plan["content"] and plan["content"].startswith("<h2>Takeaway")
 
 
+FRUIT_TABLE = """## Fruit bought
+
+You bought fruit on 2026-12-23.
+
+- The fruit cost 1200 won.
+
+### Bought today
+
+<table width="493px" style="border-width: 1.5px;"><tbody><tr><td colspan="3">Bought today</td></tr><tr><td width="309px">Apple</td><td>3</td><td>1200</td></tr></tbody></table>
+"""
+
+
+@needs_socrates
+def test_an_html_table_draft_verifies_against_the_read_back_the_converter_makes(tmp_path, monkeypatch, capsys) -> None:
+    d, rc = _as_is(tmp_path, monkeypatch, FRUIT_TABLE)
+    assert rc == 0 and "PASS" in capsys.readouterr().out
+    plan = nb.plan_write(d, {}, None)
+    back = nb.enml_module().enml_to_markdown("<en-note>" + plan["content"] + "</en-note>")
+    rb = tmp_path / "readback.md"
+    rb.write_text(back, encoding="utf-8")
+    rc = nb.main(["verify", str(d), str(rb)])
+    out = capsys.readouterr().out
+    assert rc == 0 and "PASS" in out, out
+
+
+@needs_socrates
+def test_an_html_table_draft_keeps_a_cell_number_in_the_verify(tmp_path, monkeypatch, capsys) -> None:
+    d, rc = _as_is(tmp_path, monkeypatch, FRUIT_TABLE)
+    assert rc == 0
+    plan = nb.plan_write(d, {}, None)
+    back = nb.enml_module().enml_to_markdown("<en-note>" + plan["content"] + "</en-note>").replace("1200", "1300")
+    rb = tmp_path / "readback.md"
+    rb.write_text(back, encoding="utf-8")
+    rc = nb.main(["verify", str(d), str(rb)])
+    out = capsys.readouterr().out
+    assert rc == 1 and "T6 fact lost: 1200" in out and "309" not in out and "493" not in out, out
+
+
 @needs_socrates
 def test_a_text_written_elsewhere_is_gated_stamped_and_written_with_its_photos(tmp_path, monkeypatch, capsys) -> None:
     import hashlib
