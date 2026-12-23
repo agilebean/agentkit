@@ -4679,6 +4679,13 @@ reported as done until the run itself is read and its conclusion quoted.
   font, zone or file that failed leaves the next one to the runner: the
   Helvetica font on 2026-10-20, the Hanji app and the timezone on 2026-11-21,
   and the AppleGothic font on 2026-11-30 were each repaired as one instance.
+- A repository that tests against agentkit (socrates, email-digest,
+  invoice-admin) is pushed after agentkit, never at the same moment. The runner
+  fetches agentkit's `main` from GitHub and the suite on the Mac reads the local
+  folder, so a commit that needs a newer agentkit passes here and fails there.
+  A pre-push hook in each of the three compares the two
+  (`scripts/agentkit_online_check.py`) and refuses the push until they are equal
+  (failure 331).
 - If the run cannot be read (no `gh`, no token), say that, with the reason, in
   place of the claim.
 
