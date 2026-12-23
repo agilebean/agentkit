@@ -116,3 +116,5 @@ warn	^\s*(?:첨부|별첨|동봉|enclosures?|encl\.|anlagen?)\s*:	enclosure line
 # 2026-12-12 a reply said a hormone "falls 34%" and was "still 32% low at 24 hours":
 # a change and a level in one series, with no reference named (RULES.md 2, failure 304).
 warn	\b\d+(?:\.\d+)?%\s+(?:low|high)\b	number series: name the reference and keep one form for every value, "32% below the pre-run level" (RULES.md 2)
+# 2026-12-21 an email to an airline desk carried "What I ask you to do, in this order:" above a numbered list (RULES.md 37, failure 315).
+warn	(?i)\bwhat i (?:ask you to do|need from you|am asking)\b|\bin this order\s*:	announcing label before a list: say the ask as one sentence, "Please tell me which login ID the account uses and send me a case number" (RULES.md 37, failure 315)
