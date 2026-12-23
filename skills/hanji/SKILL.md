@@ -194,8 +194,8 @@ The rules about Chaehan's notes hold in Hanji unchanged: read the evernote
 skill's "Note structure rules" (dated title as the first word, the graphic first,
 a Takeaway only for a meeting summary or an analysis of Chaehan's results, bookings as
 bullet hierarchies, options as a table below the bullets, every place name a
-Google Maps link, neutral titles, every fact Chaehan gave kept once). Before a create,
-search the notebook for the topic and resolve what the new note supersedes
+map link (Naver Map in Korea, Google Maps elsewhere), neutral titles, every fact
+Chaehan gave kept once). Before a create, search the notebook for the topic and resolve what the new note supersedes
 (RULES.md rule 31); a dated snapshot is never superseded.
 
 **Notebooks.** A note goes into its topic's notebook, never the first one. The
