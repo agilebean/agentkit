@@ -2364,6 +2364,7 @@ A file name has to identify the file in the visible part of a Finder row, roughl
 - Applies to Drive and Desktop files, quote PDFs, diagram versions, and session material alike.
 - A file name is a title: rule 20's neutral-words bullet binds it too.
 - A name keeps only the words that tell it from its siblings, and an article (the, a, an) never does; the same holds for a slide title and a table row label. Chaehan, 2026-10-11: "you use too much the article "the"".
+- A word that several files of one folder share (a category, a status, a payer) becomes the name of a folder that holds them, and leaves the file names: `Software & Subscriptions/2026-01-13 Anthropic $20.pdf`, never `2026-01-13 Anthropic $20 - Software & Subscriptions.pdf`. Chaehan, 2026-12-23: "create a folder and put the files in there without that repeated in every filename. common sense."
 
 Failure mode: a file name truncated in Finder, so the artifact cannot be identified by sight.
 
@@ -5855,6 +5856,8 @@ task where "complete" means "all inputs considered", not "some inputs found".
 The failure mode: find 2 of 4 quotes in a folder, treat that as "the latest
 quotes", write the update and stop.
 
+A receipt, an invoice or a booking is looked for in the mailboxes before any vendor's site is opened: the primary and the company mailbox, by the vendor's name, by the amount and by the days around the payment, trash and spam included. Only what no mailbox holds is fetched from the vendor. Chaehan, 2026-12-23: "before connecting to all services look in email!"
+
 A task with a dedicated agent file in the repo's `.opencode/agents/` starts by
 reading that file end to end, before the first tool call. Its steps run in its
 order, none skipped or reordered for the request's framing; a blocked step is
@@ -6106,6 +6109,8 @@ Neighbours: rules 3 and 257.
 ### 263. As chaehan.so@virtualfriend.chat the browser is Safari; as chaehan.so@gmail.com it is Brave
 
 The login chooses the browser. Work done as the virtualfriend.chat account - the company's Google Ads, Drive, site, anything behind that sign-in - runs in Safari, and its token is `~/.google/oauth_token_virtualfriend.json`, passed as `GOOGLE_OAUTH_TOKEN`, never the default gmail token. Work done as chaehan.so@gmail.com keeps Brave, which is where the GluggleJug invoice pages are checked and where the Ads billing mail is read (invoice-admin's AGENTS.md, "Brave for Google Ads").
+
+The browser built into the Claude app is never used for a page that needs Chaehan's sign-in: it reaches neither the passkeys nor the passwords in Bitwarden, so Chaehan cannot sign in there. Claude Code opens such a page in Brave through the Claude in Chrome extension, which runs in Brave (`navigator.brave` in the page confirms it), and leaves the sign-in tab open for Chaehan. Chaehan, 2026-12-23: "the builtin browser doesn't have access to passkeys nor passwords stored in bitwarden so it is useless!"
 
 Safari exposes no debugging port to attach the way Brave does, so a virtualfriend page that must be checked is opened for Chaehan, and his own eyes or the API path with that account's token is what the check uses. The token grants the `adwords` scope but the Ads API also needs a developer token, which this work does not hold, so the Google Ads interface is reached only through that Safari session.
 
