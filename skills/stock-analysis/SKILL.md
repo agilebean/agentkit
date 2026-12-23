@@ -146,7 +146,7 @@ every other abbreviation once; dates YYYY-MM-DD; no thousand separators. Run
 `python3 $HOME/Software/Prototypes/agentkit/scripts/wording_lint.py` on the file.
 
 Filing: `$P create --notebook Finance --file <source>` (a same-day rewrite:
-`$P write "<title>" --file <source> --base <sha>`), with the sandbox lifted for
-that one command, then `$P get` to read it back. Update `stocks.md` (holdings,
+`$P write "<title>" --file <source> --base <sha>`), inside the sandbox, then
+`$P get` to read it back. Update `stocks.md` (holdings,
 CEO ratings, the review's date and title under Current state), run
 `memory_lint.py` on it, and commit the source file and `stocks.md` in socrates.

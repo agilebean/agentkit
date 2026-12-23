@@ -32,10 +32,12 @@ moving, pinning, versions, restoring from the trash, export and backup
 (`$H --help` lists them all, `$H agent skill` prints the app's own rules).
 
 In Claude Code the live database (`~/Library/Application Support/app.hanji.desktop/`)
-is outside the sandbox's writable folders: reads work, and a write fails with a
-sqlite error (`unable to open database file` for a database outside them, seen
-2026-11-07) and changes nothing. A write runs with the sandbox lifted for that
-one command, after Chaehan has asked for the write.
+is one of the sandbox's writable folders since 2026-12-23
+(`sandbox.filesystem.allowWrite` in `~/.claude/settings.json`), so a write runs
+inside the sandbox, after Chaehan has asked for it. A sqlite error (`attempt to
+write a readonly database`, `unable to open database file`) changes nothing and
+means the folder is missing from that list: run that one command outside the
+sandbox and give Chaehan the line to add.
 
 ## Evernote command, Hanji command
 
