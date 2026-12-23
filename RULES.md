@@ -5679,6 +5679,17 @@ stays inside its store and the projection reverses it at write time. A pass that
 finds itself rewriting a table it never meant to reorder is a defect, not a
 tidy-up: the row order is content, and the reader sees it before any cell.
 
+A request for a table in a note is first a search for the table that is already
+there. When a note holds one on the same subject, the request fills that table:
+its empty cells, its totals, a new column or row at the place its order gives.
+No second table is put beside or above it. An order word in the request ("sorted
+by earliest first") is read against that table: it says which end stands on top
+in the table he has, and when the word and the table seem to disagree, the table
+decides and the reply says so in one line. On 2026-12-23 a monthly table by year,
+12 at the top, was left half empty while a new list with the oldest month first
+went above it: "you should update the existing table not create new ones. also
+you didn't get that earliest first means from latest first."
+
 The other half of the rule: a table whose rows are options compared on one
 number is ordered by that number, in the direction the comparison is read.
 Thickness reads thinnest first, price reads cheapest first, a rating reads
