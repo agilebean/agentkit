@@ -154,6 +154,8 @@ mamba run -n socrates python -m projects.evernote.src.evernote_api delete "<guid
 
 ## Cross-reference links between notes
 
+**A row of a schedule or an overview holds the steps and one link.** What Chaehan needs only while doing the task (the amount for each form line, how a form works, a phone number, where receipts lie) stands in the task's own note, and the row links to it. Test: a line that would not change what Chaehan does that day, or when, leaves the row. Detail moves only after the task's note reads back with it. Failure 338 (Chaehan, 2026-12-24: "the content for the tax returns are too detailed should put it in an extra note").
+
 **Authoring a link in a note written from markdown.** A section that has a detail
 note carries the state in one sentence, its consequence when the record makes it
 plain, and one link to that note. Build the link before the write:
