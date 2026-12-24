@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,29 @@ assert _spec.loader is not None
 _spec.loader.exec_module(guard)
 
 NOON = dt.datetime(2030, 1, 2, 12, 0, 0)
+
+
+@pytest.fixture(autouse=True)
+def _fallback_switch_restored(monkeypatch):
+    """check() sets AGENTKIT_LLM_FALLBACK for the batch it passes; monkeypatch restores it after each test."""
+    monkeypatch.delenv("AGENTKIT_LLM_FALLBACK", raising=False)
+
+
+def test_a_passing_batch_sets_the_haiku_only_fallback() -> None:
+    guard.check("claude/claude-haiku", 5, 1, "test", now=NOON)
+    assert os.environ["AGENTKIT_LLM_FALLBACK"] == "haiku"
+
+
+def test_a_switch_already_at_zero_stays_zero(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "0")
+    guard.check("claude/claude-haiku", 5, 1, "test", now=NOON)
+    assert os.environ["AGENTKIT_LLM_FALLBACK"] == "0"
+
+
+def test_a_refused_batch_sets_no_fallback() -> None:
+    with pytest.raises(guard.ExperimentRefused):
+        guard.check("deepseek/deepseek-flash", 1, 1, "test", now=NOON)
+    assert "AGENTKIT_LLM_FALLBACK" not in os.environ
 
 
 @pytest.mark.parametrize("model", [

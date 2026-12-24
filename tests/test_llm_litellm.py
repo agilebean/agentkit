@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -20,6 +22,7 @@ from agentkit.llm import (
 )
 from agentkit.llm._litellm import (
     CLAUDE_FALLBACK_MODEL,
+    ClaudeLimitReached,
     _build_completion_kwargs,
     _build_headers,
     _complete_via_claude,
@@ -224,6 +227,51 @@ def _claude_run(stdout: str = "", *, returncode: int = 0, stderr: str = ""):
 
 def _enable_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "1")
+
+
+POST = "agentkit.llm._litellm._post_completion"
+RUN = "agentkit.llm._litellm.subprocess.run"
+WHICH = "agentkit.llm._litellm.shutil.which"
+LIMIT_TEXT = "You've hit your limit · resets 5pm"
+LIMIT_LINE = ("agentkit: Claude's usage limit is reached; answering on the DeepSeek API, "
+              "which bills per call")
+TOOL_LOOKUP = {"type": "function", "function": {
+    "name": "lookup", "description": "Look up a term in the glossary.",
+    "parameters": {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]},
+}}
+TOOL_OTHER = {"type": "function", "function": {"name": "other", "description": "Does the other thing."}}
+
+
+def _claude_structured(obj: dict) -> str:
+    """Stdout of `claude -p --json-schema`: the object under structured_output, its JSON as result."""
+    return json.dumps({
+        "is_error": False,
+        "result": json.dumps(obj),
+        "structured_output": obj,
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    })
+
+
+def _claude_error_stdout(result: str, *, status: int | None) -> str:
+    obj: dict[str, Any] = {"type": "result", "subtype": "error", "is_error": True,
+                           "result": result, "usage": {"input_tokens": 0, "output_tokens": 0}}
+    if status is not None:
+        obj["api_error_status"] = status
+    return json.dumps(obj)
+
+
+def _schema_of(seen: dict) -> dict:
+    return json.loads(seen["cmd"][seen["cmd"].index("--json-schema") + 1])
+
+
+def _go_down(calls: list, answer: Any):
+    """A _post_completion stand-in: OpenCode Go is down, the DeepSeek API answers. Every call is recorded."""
+    def fake(**kwargs):
+        calls.append(kwargs)
+        if kwargs["api_base"].startswith("https://api.deepseek.com"):
+            return answer
+        raise RuntimeError("Go API unavailable")
+    return fake
 
 
 class TestClaudeHaikuFallback:
@@ -480,17 +528,347 @@ class TestClaudeHaikuFallback:
                 with pytest.raises(LLMError, match="the model refused"):
                     _complete_via_claude([{"role": "user", "content": "hi"}])
 
-    def test_complete_with_tools_without_go_key_raises(self, tmp_path: Path,
-                                                       monkeypatch: pytest.MonkeyPatch):
+    def test_complete_with_tools_without_go_key_goes_to_haiku(self, tmp_path: Path,
+                                                              monkeypatch: pytest.MonkeyPatch):
+        _enable_fallback(monkeypatch)
         self._no_go_key(tmp_path, monkeypatch)
-        with patch("agentkit.llm._litellm.subprocess.run",
-                   side_effect=AssertionError("no Claude for tools")):
-            with pytest.raises(LLMError, match="tool"):
-                complete_with_tools(
-                    [{"role": "user", "content": "x"}],
-                    tools=[{"type": "function", "function": {"name": "t"}}],
-                    alias="fast",
-                )
+        fake, _ = _claude_run(_claude_structured(
+            {"text": "", "tool_calls": [{"name": "lookup", "arguments": {"q": "x"}}]}))
+        with patch(POST, side_effect=AssertionError("Go must not be called")):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    resp = complete_with_tools([{"role": "user", "content": "x"}],
+                                               tools=[TOOL_LOOKUP], alias="fast")
+        assert resp.choices[0].message.tool_calls[0].function.name == "lookup"
+
+
+class TestToolCallsThroughHaiku:
+    def test_go_failure_answers_tool_calls_from_haiku(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        _enable_fallback(monkeypatch)
+        obj = {"text": "", "tool_calls": [{"name": "lookup", "arguments": {"q": "ACME"}}]}
+        fake, _ = _claude_run(_claude_structured(obj))
+        with patch(POST, side_effect=RuntimeError("Go API unavailable")):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    resp = complete_with_tools([{"role": "user", "content": "find ACME"}],
+                                               tools=[TOOL_LOOKUP], alias="fast")
+        msg = resp.choices[0].message
+        assert msg.content is None
+        call = msg.tool_calls[0]
+        assert call.type == "function" and call.function.name == "lookup"
+        assert isinstance(call.function.arguments, str)
+        assert json.loads(call.function.arguments) == {"q": "ACME"}
+        assert re.fullmatch(r"call_[0-9a-f]{24}", call.id)
+        assert resp.choices[0].finish_reason == "tool_calls"
+
+    def test_text_answer_has_no_tool_calls(self, monkeypatch: pytest.MonkeyPatch):
+        fake, _ = _claude_run(_claude_structured({"text": "plain answer", "tool_calls": []}))
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([{"role": "user", "content": "hi"}], tools=[TOOL_LOOKUP])
+        msg = resp.choices[0].message
+        assert msg.content == "plain answer"
+        assert msg.tool_calls == []
+        assert resp.choices[0].finish_reason == "stop"
+
+    def test_result_string_is_read_when_structured_output_is_missing(self, monkeypatch: pytest.MonkeyPatch):
+        stdout = json.dumps({"is_error": False, "result": json.dumps({"text": "from result", "tool_calls": []})})
+        fake, _ = _claude_run(stdout)
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([{"role": "user", "content": "hi"}], tools=[TOOL_LOOKUP])
+        assert resp.choices[0].message.content == "from result"
+
+    def test_one_tool_gets_one_object_schema(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_structured({"text": "", "tool_calls": []}))
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}], tools=[TOOL_LOOKUP])
+        schema = _schema_of(seen)
+        assert schema["required"] == ["text", "tool_calls"]
+        arr = schema["properties"]["tool_calls"]
+        assert "minItems" not in arr
+        item = arr["items"]
+        assert item["required"] == ["name", "arguments"]
+        assert item["additionalProperties"] is False
+        assert item["properties"]["name"] == {"type": "string", "enum": ["lookup"]}
+        assert item["properties"]["arguments"] == TOOL_LOOKUP["function"]["parameters"]
+
+    def test_system_prompt_lists_the_tool_and_the_caller_rules(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_structured({"text": "", "tool_calls": []}))
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}], tools=[TOOL_LOOKUP])
+        system = seen["cmd"][seen["cmd"].index("--system-prompt") + 1]
+        assert "lookup" in system and "Look up a term in the glossary." in system
+        assert "run by the caller" in system
+        assert "leave text empty" in system
+
+    def test_several_tools_give_an_anyof_of_one_object_each(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_structured({"text": "", "tool_calls": []}))
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}],
+                                     tools=[TOOL_LOOKUP, TOOL_OTHER])
+        item = _schema_of(seen)["properties"]["tool_calls"]["items"]
+        assert [v["properties"]["name"]["enum"] for v in item["anyOf"]] == [["lookup"], ["other"]]
+        assert item["anyOf"][1]["properties"]["arguments"] == {"type": "object"}
+
+    def test_forced_tool_offers_only_that_tool_and_needs_a_call(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_structured({"text": "", "tool_calls": []}))
+        forced = {"type": "function", "function": {"name": "other"}}
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}],
+                                     tools=[TOOL_LOOKUP, TOOL_OTHER], tool_choice=forced)
+        arr = _schema_of(seen)["properties"]["tool_calls"]
+        assert arr["minItems"] == 1
+        assert arr["items"]["properties"]["name"] == {"type": "string", "enum": ["other"]}
+        system = seen["cmd"][seen["cmd"].index("--system-prompt") + 1]
+        assert "- lookup" not in system
+
+    def test_required_choice_needs_a_call(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_structured({"text": "", "tool_calls": []}))
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude([{"role": "user", "content": "hi"}],
+                                     tools=[TOOL_LOOKUP, TOOL_OTHER], tool_choice="required")
+        arr = _schema_of(seen)["properties"]["tool_calls"]
+        assert arr["minItems"] == 1
+        assert len(arr["items"]["anyOf"]) == 2
+
+    def test_tool_choice_none_sends_no_schema(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_json("plain"))
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                resp = _complete_via_claude([{"role": "user", "content": "hi"}],
+                                            tools=[TOOL_LOOKUP], tool_choice="none")
+        assert "--json-schema" not in seen["cmd"]
+        assert resp.choices[0].message.content == "plain"
+
+
+class TestToolHistoryRendersAsText:
+    def test_plain_path_renders_calls_and_results(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_json("ok"))
+        messages = [
+            {"role": "user", "content": "Find ACME"},
+            {"role": "assistant", "content": None, "tool_calls": [
+                {"id": "call_1", "type": "function",
+                 "function": {"name": "lookup", "arguments": '{"q": "ACME"}'}}]},
+            {"role": "tool", "tool_call_id": "call_1", "content": "ACME Ltd"},
+        ]
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude(messages)
+        assert seen["input"] == (
+            'User: Find ACME\n\nAssistant:\n[called tool lookup with {"q": "ACME"}]'
+            "\n\nTool result (lookup): ACME Ltd"
+        )
+
+    def test_call_objects_keep_their_text_and_an_unnamed_result_is_tool(self, monkeypatch: pytest.MonkeyPatch):
+        fake, seen = _claude_run(_claude_json("ok"))
+        call = SimpleNamespace(id="c2", type="function",
+                               function=SimpleNamespace(name="lookup", arguments={"q": "X"}))
+        messages = [
+            {"role": "user", "content": "Go"},
+            {"role": "assistant", "content": "Let me check.", "tool_calls": [call]},
+            {"role": "tool", "tool_call_id": "unknown", "content": "7"},
+        ]
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude(messages)
+        assert seen["input"] == (
+            'User: Go\n\nAssistant: Let me check.\n[called tool lookup with {"q": "X"}]'
+            "\n\nTool result (tool): 7"
+        )
+
+    def test_media_path_renders_calls_as_text_parts(self, monkeypatch: pytest.MonkeyPatch):
+        result = {"type": "result", "result": "ok", "is_error": False,
+                  "usage": {"input_tokens": 1, "output_tokens": 1}}
+        fake, seen = _claude_run(json.dumps(result) + "\n")
+        messages = [
+            {"role": "user", "content": [{"type": "image_url",
+                                          "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}]},
+            {"role": "assistant", "content": None, "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "lookup", "arguments": '{"q":1}'}}]},
+            {"role": "tool", "tool_call_id": "c1", "name": "lookup", "content": "7"},
+        ]
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                _complete_via_claude(messages)
+        sent = json.loads(seen["input"])
+        assert sent["message"]["content"] == [
+            {"type": "text", "text": "User:"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                         "data": "iVBORw0KGgo="}},
+            {"type": "text", "text": "Assistant:"},
+            {"type": "text", "text": '[called tool lookup with {"q":1}]'},
+            {"type": "text", "text": "Tool result (lookup):"},
+            {"type": "text", "text": "7"},
+        ]
+
+
+class TestClaudeLimitReachesDeepSeek:
+    def _setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str | None = None) -> None:
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        if mode is None:
+            _enable_fallback(monkeypatch)
+        else:
+            monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", mode)
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-personal")
+        monkeypatch.delenv("DEEPSEEK_API_BASE", raising=False)
+        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json")
+
+    def test_complete_on_smart_answers_on_deepseek_pro(self, tmp_path: Path,
+                                                       monkeypatch: pytest.MonkeyPatch, capsys):
+        self._setup(tmp_path, monkeypatch)
+        fake, _ = _claude_run(_claude_error_stdout(LIMIT_TEXT, status=429), returncode=1)
+        calls: list = []
+        answer = _mock_response("from deepseek", prompt_tokens=1000, completion_tokens=500, total_tokens=1500)
+        records: list[dict] = []
+        with patch(POST, side_effect=_go_down(calls, answer)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    out = complete([{"role": "user", "content": "hi"}], alias="smart",
+                                   log_fn=records.append)
+        assert out == "from deepseek"
+        assert len(calls) == 2
+        ds = calls[1]
+        assert ds["api_base"] == "https://api.deepseek.com/v1"
+        assert ds["api_key"] == "sk-personal"
+        assert ds["model"] == "deepseek-v4-pro"
+        assert records[0]["model"] == "deepseek-api/deepseek-v4-pro"
+        assert records[0]["cost_usd"] > 0
+        assert records[0]["error"] is None
+        assert LIMIT_LINE in capsys.readouterr().err.splitlines()
+
+    def test_complete_with_tools_on_fast_answers_on_deepseek_flash(self, tmp_path: Path,
+                                                                   monkeypatch: pytest.MonkeyPatch, capsys):
+        self._setup(tmp_path, monkeypatch)
+        fake, _ = _claude_run(_claude_error_stdout(LIMIT_TEXT, status=None), returncode=1)
+        calls: list = []
+        call = SimpleNamespace(id="c9", type="function",
+                               function=SimpleNamespace(name="lookup", arguments='{"q": "ACME"}'))
+        answer = _mock_response("", prompt_tokens=100, completion_tokens=20, total_tokens=120,
+                                tool_calls=[call])
+        with patch(POST, side_effect=_go_down(calls, answer)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    resp = complete_with_tools([{"role": "user", "content": "find"}],
+                                               tools=[TOOL_LOOKUP], alias="fast")
+        ds = calls[1]
+        assert ds["model"] == "deepseek-flash"
+        assert ds["api_base"] == "https://api.deepseek.com/v1"
+        assert ds["tools"] == [TOOL_LOOKUP] and ds["tool_choice"] == "auto"
+        assert resp.model == "deepseek-api/deepseek-flash"
+        assert resp.choices[0].message.tool_calls[0].function.name == "lookup"
+        assert LIMIT_LINE in capsys.readouterr().err.splitlines()
+
+    @pytest.mark.parametrize("result,status", [
+        ("You've hit your limit · resets 5pm", None),
+        ("Request rejected", 429),
+        ("Claude usage limit reached. Your limit will reset at 5pm.", None),
+    ])
+    def test_limit_signals_raise_claude_limit_reached(self, result, status):
+        assert issubclass(ClaudeLimitReached, LLMError)
+        fake, _ = _claude_run(_claude_error_stdout(result, status=status), returncode=1)
+        with patch(RUN, side_effect=fake):
+            with patch(WHICH, return_value="/usr/bin/claude"):
+                with pytest.raises(ClaudeLimitReached):
+                    _complete_via_claude([{"role": "user", "content": "hi"}])
+
+    def test_sign_in_expired_does_not_reach_deepseek(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        self._setup(tmp_path, monkeypatch)
+        fake, _ = _claude_run(_claude_error_stdout("Invalid API key", status=401), returncode=1)
+        calls: list = []
+        with patch(POST, side_effect=_go_down(calls, _mock_response("x"))):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError, match="sign-in has expired") as exc:
+                        complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert len(calls) == 1
+        assert "claude auth login" in str(exc.value)
+        assert "Go API unavailable" in str(exc.value)
+
+    def test_timeout_does_not_reach_deepseek(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        self._setup(tmp_path, monkeypatch)
+
+        def timeout(*args, **kwargs):
+            raise subprocess.TimeoutExpired(cmd="claude", timeout=300)
+
+        calls: list = []
+        with patch(POST, side_effect=_go_down(calls, _mock_response("x"))):
+            with patch(RUN, side_effect=timeout):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError, match="timed out"):
+                        complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert len(calls) == 1
+
+    def test_limit_without_deepseek_key_raises_and_names_it(self, tmp_path: Path,
+                                                            monkeypatch: pytest.MonkeyPatch, capsys):
+        self._setup(tmp_path, monkeypatch)
+        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+        fake, _ = _claude_run(_claude_error_stdout(LIMIT_TEXT, status=429), returncode=1)
+        calls: list = []
+        with patch(POST, side_effect=_go_down(calls, _mock_response("x"))):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError, match="no DeepSeek key"):
+                        complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert len(calls) == 1
+        assert LIMIT_LINE not in capsys.readouterr().err
+
+    def test_haiku_mode_keeps_the_limit_off_deepseek(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        self._setup(tmp_path, monkeypatch, mode="haiku")
+        fake, _ = _claude_run(_claude_error_stdout(LIMIT_TEXT, status=429), returncode=1)
+        calls: list = []
+        with patch(POST, side_effect=_go_down(calls, _mock_response("x"))):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError, match="Go API unavailable") as exc:
+                        complete([{"role": "user", "content": "hi"}], alias="smart")
+                    with pytest.raises(LLMError, match="Claude Haiku fallback failed"):
+                        complete_with_tools([{"role": "user", "content": "hi"}],
+                                            tools=[TOOL_LOOKUP], alias="smart")
+        assert "DeepSeek" not in str(exc.value)
+        assert len(calls) == 2  # one Go call per function, no DeepSeek call
+
+    def test_switch_off_never_calls_claude_or_deepseek_for_tools(self, tmp_path: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch):
+        self._setup(tmp_path, monkeypatch, mode="0")
+        hits: list[str] = []
+
+        def never(*args, **kwargs):
+            hits.append("called")
+            raise AssertionError("switch is off")
+
+        calls: list = []
+        with patch(POST, side_effect=_go_down(calls, _mock_response("x"))):
+            with patch(RUN, side_effect=never):
+                with patch(WHICH, side_effect=never):
+                    with pytest.raises(LLMError, match="Go API unavailable"):
+                        complete_with_tools([{"role": "user", "content": "hi"}],
+                                            tools=[TOOL_LOOKUP], alias="smart")
+        assert hits == []
+        assert len(calls) == 1
+
+    def test_public_deepseek_key_reader_is_exported(self):
+        from agentkit.llm import get_personal_deepseek_key
+        from agentkit.llm._litellm import _get_personal_deepseek_key
+        assert get_personal_deepseek_key is _get_personal_deepseek_key
+
+    def test_personal_key_reads_auth_block_then_env(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        from agentkit.llm._litellm import _get_personal_deepseek_key
+        auth = tmp_path / "auth.json"
+        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-env")
+        assert _get_personal_deepseek_key() == "sk-env"
+        auth.write_text(json.dumps({"deepseek": {"key": "sk-block"}}))
+        assert _get_personal_deepseek_key() == "sk-block"
+        monkeypatch.delenv("DEEPSEEK_API_KEY")
+        auth.write_text("{}")
+        assert _get_personal_deepseek_key() is None
 
     def test_usage_sums_cached_prompt_tokens(self, monkeypatch: pytest.MonkeyPatch):
         fake, _ = _claude_run(_claude_json("ok", prompt=10, cache_create=2, cache_read=3, output=5))
@@ -548,14 +926,7 @@ class TestClaudeHaikuFallback:
                 _complete_via_claude([{"role": "user", "content": "hi"}])
 
 
-class TestNoPersonalDeepSeekRoute:
-    def test_removed_from_module_and_package(self):
-        import agentkit.llm as llm
-        import agentkit.llm._litellm as lit
-        assert not hasattr(lit, "_get_personal_deepseek_key")
-        assert not hasattr(lit, "get_personal_deepseek_key")
-        assert not hasattr(llm, "get_personal_deepseek_key")
-
+class TestBuildKwargsIgnoresPersonalDeepSeekKey:
     def test_build_kwargs_ignores_a_personal_deepseek_key(self, tmp_path: Path,
                                                           monkeypatch: pytest.MonkeyPatch):
         monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
@@ -571,6 +942,17 @@ class TestNoPersonalDeepSeekRoute:
                 max_tokens=100,
                 temperature=0.5,
             )
+
+class TestOtherLimitsAreNotTheUsageLimit:
+    @pytest.mark.parametrize("text", ["Context limit reached", "Budget limit reached ($1)"])
+    def test_another_limit_never_reaches_the_billed_api(self, text: str, monkeypatch: pytest.MonkeyPatch):
+        fake, _ = _claude_run(_claude_json(text, is_error=True), returncode=1)
+        with patch("agentkit.llm._litellm.subprocess.run", side_effect=fake):
+            with patch("agentkit.llm._litellm.shutil.which", return_value="/usr/bin/claude"):
+                with pytest.raises(LLMError) as exc:
+                    _complete_via_claude([{"role": "user", "content": "hi"}])
+        assert type(exc.value) is LLMError
+
 
 class TestRequestHeaders:
     def test_headers_identify_client_and_session(self):

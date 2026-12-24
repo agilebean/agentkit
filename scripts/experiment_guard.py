@@ -17,7 +17,9 @@ will make. `check()` stops the batch when:
 - the calls already logged today plus this batch exceed MAX_CALLS_PER_DAY.
 
 A batch that passes is logged to the ledger before it runs, so a chain of
-batches started one after another meets the daily cap too. The caps change
+batches started one after another meets the daily cap too, and it sets
+AGENTKIT_LLM_FALLBACK=haiku (unless it is "0") so that no call of the run
+reaches the DeepSeek API, which bills per call. The caps change
 only on Chaehan's word, in a commit that quotes it. `grant()` lifts one day's
 cap by a number of calls on his word for that day, and logs the words with
 it. Chaehan, 2026-12-05:
@@ -151,6 +153,8 @@ def check(model: str, calls: int, parallel: int, script: str,
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as ledger:
         ledger.write(f"{now.isoformat(timespec='seconds')}\t{script}\t{model}\t{calls}\n")
+    if os.environ.get("AGENTKIT_LLM_FALLBACK") != "0":
+        os.environ["AGENTKIT_LLM_FALLBACK"] = "haiku"
 
 
 def subscription_env(env: dict[str, str] | None = None) -> dict[str, str]:

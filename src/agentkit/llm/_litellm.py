@@ -5,6 +5,9 @@ completions API format, so litellm's multi-provider normalization is not
 needed. Uses stdlib urllib.request instead. When OpenCode Go fails or has no
 key, the cloud route falls back to Claude Haiku through the Claude Code
 command line on Chaehan's Claude plan, never through an Anthropic API key.
+When Claude's usage limit is reached, the chain goes on to the DeepSeek API
+with Chaehan's own key, the only step that bills per call (AGENTKIT_LLM_FALLBACK
+switches the chain off or stops it before DeepSeek).
 
 For local MLX models see ``agentkit.llm.mlx``.
 """
@@ -16,6 +19,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -98,6 +102,23 @@ def _get_go_api_key() -> str | None:
 
 # Public alias (consumers import this instead of re-implementing auth readers)
 get_go_api_key = _get_go_api_key
+
+
+def _get_personal_deepseek_key() -> str | None:
+    """Return Chaehan's own DeepSeek API key, or ``None`` if unavailable.
+
+    Priority: auth.json -> ``deepseek`` -> ``key``, then the ``DEEPSEEK_API_KEY`` env var.
+    """
+    entry = _read_auth_json().get("deepseek")
+    if isinstance(entry, dict):
+        k = entry.get("key")
+        if isinstance(k, str) and k.strip():
+            return k.strip()
+    return os.environ.get("DEEPSEEK_API_KEY", "").strip() or None
+
+
+# Public alias, as for get_go_api_key
+get_personal_deepseek_key = _get_personal_deepseek_key
 
 
 # ---------------------------------------------------------------------------
@@ -297,7 +318,10 @@ def _post_completion(**kwargs: Any) -> SimpleNamespace:
 
 # USD per million tokens: (input_price, output_price).
 # Add entries here as needed; unknown models default to 0.0.
-_PRICING: dict[str, tuple[float, float]] = {}
+_PRICING: dict[str, tuple[float, float]] = {
+    "deepseek-api/deepseek-flash": (0.15, 0.60),
+    "deepseek-api/deepseek-v4-pro": (0.435, 0.87),
+}
 
 
 def _estimate_cost(model: str, usage: Any) -> float:
@@ -422,10 +446,193 @@ def _stream_content(content: Any) -> list[dict[str, Any]]:
     )
 
 
+class ClaudeLimitReached(LLMError):
+    """Claude's usage limit on the plan is reached. Only this failure may reach the DeepSeek API."""
+
+
+# The text Claude Code prints when the limit is reached; `claude -p` exits with code 1 then.
+_CLAUDE_LIMIT_TEXT = re.compile(r"hit your .{0,20}limit|usage limit reached", re.IGNORECASE)
+_DEEPSEEK_NOTICE = ("agentkit: Claude's usage limit is reached; answering on the DeepSeek API, "
+                    "which bills per call")
+_DEEPSEEK_BASE = "https://api.deepseek.com/v1"
+
+
+def _tool_field(obj: Any, key: str, default: Any = None) -> Any:
+    """A key of a dict, or an attribute of an object: tool calls arrive as either."""
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    return getattr(obj, key, default)
+
+
+def _call_lines(tool_calls: Any) -> list[str]:
+    lines = []
+    for tc in tool_calls or []:
+        fn = _tool_field(tc, "function")
+        name = _tool_field(fn, "name") or ""
+        args = _tool_field(fn, "arguments")
+        if not isinstance(args, str):
+            args = json.dumps(args if args is not None else {}, ensure_ascii=False)
+        lines.append(f"[called tool {name} with {args}]")
+    return lines
+
+
+def _claude_chat(messages: list[dict[str, Any]]) -> list[tuple[str, Any, list[str]]]:
+    """The conversation without its system messages, as (label, content, call lines).
+
+    A tool result is labelled with its tool's name: its own `name`, else the name of
+    the call whose id it answers, else "tool".
+    """
+    names: dict[str, str] = {}
+    chat: list[tuple[str, Any, list[str]]] = []
+    for m in messages:
+        role = str(m.get("role", "user"))
+        content = m.get("content")
+        calls = m.get("tool_calls") or []
+        for tc in calls:
+            fn = _tool_field(tc, "function")
+            names[str(_tool_field(tc, "id") or "")] = str(_tool_field(fn, "name") or "")
+        if role == "tool":
+            name = m.get("name") or names.get(str(m.get("tool_call_id") or "")) or "tool"
+            chat.append((f"Tool result ({name})", content, []))
+        else:
+            label = "User" if role == "user" else "Assistant" if role == "assistant" else role.capitalize()
+            chat.append((label, content, _call_lines(calls)))
+    return chat
+
+
+def _plain_block(label: str, content: Any, lines: list[str]) -> str:
+    body = _claude_content_text(content)
+    if not lines:
+        return f"{label}: {body}"
+    head = f"{label}: {body}" if body else f"{label}:"
+    return "\n".join([head, *lines])
+
+
+def _media_parts(label: str, content: Any, lines: list[str], labelled: bool) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = [{"type": "text", "text": f"{label}:"}] if labelled else []
+    parts.extend(_stream_content(content))
+    if lines:
+        parts.append({"type": "text", "text": "\n".join(lines)})
+    return parts
+
+
+def _tool_spec(tool: Any) -> dict[str, Any]:
+    """The function part of an OpenAI tool definition ({"type": "function", "function": {...}})."""
+    if isinstance(tool, dict):
+        return tool.get("function", tool)
+    return {}
+
+
+def _offered_tools(tools: list[dict[str, Any]], tool_choice: Any) -> list[dict[str, Any]]:
+    if isinstance(tool_choice, dict):
+        wanted = (tool_choice.get("function") or {}).get("name")
+        chosen = [t for t in tools if _tool_spec(t).get("name") == wanted]
+        if not chosen:
+            raise LLMError(f"tool_choice names the tool {wanted!r}, which is not among the tools offered")
+        return chosen
+    return list(tools)
+
+
+def _tool_schema(offered: list[dict[str, Any]], tool_choice: Any) -> dict[str, Any]:
+    """The JSON schema `claude -p --json-schema` must answer with: a text and the calls to run."""
+    variants = []
+    for tool in offered:
+        fn = _tool_spec(tool)
+        variants.append({
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "enum": [str(fn.get("name", ""))]},
+                "arguments": fn.get("parameters") or {"type": "object"},
+            },
+            "required": ["name", "arguments"],
+            "additionalProperties": False,
+        })
+    item = variants[0] if len(variants) == 1 else {"anyOf": variants}
+    calls: dict[str, Any] = {"type": "array", "items": item}
+    if tool_choice == "required" or isinstance(tool_choice, dict):
+        calls["minItems"] = 1
+    return {
+        "type": "object",
+        "properties": {"text": {"type": "string"}, "tool_calls": calls},
+        "required": ["text", "tool_calls"],
+    }
+
+
+def _tool_instructions(offered: list[dict[str, Any]]) -> str:
+    listing = "\n".join(
+        f"- {_tool_spec(t).get('name')}: {_tool_spec(t).get('description') or 'no description'}"
+        for t in offered
+    )
+    return (
+        "Tools for this request:\n" + listing + "\n\n"
+        "These tools are run by the caller. To use one, put its name and arguments into "
+        "tool_calls and leave text empty. When the task calls for a tool, use it and do not "
+        "write the same thing as text. When no tool is needed, put the whole answer into text "
+        "and leave tool_calls empty."
+    )
+
+
+def _tool_call_dicts(raw: Any) -> list[dict[str, Any]]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise LLMError("the Claude Haiku fallback returned tool_calls that are not a list")
+    calls = []
+    for c in raw:
+        name = c.get("name") if isinstance(c, dict) else None
+        if not isinstance(name, str) or not name:
+            raise LLMError(f"the Claude Haiku fallback returned a tool call without a name: {str(c)[:200]}")
+        args = c.get("arguments")
+        if args is None:
+            args = {}
+        if not isinstance(args, str):
+            args = json.dumps(args, ensure_ascii=False)
+        calls.append({
+            "id": "call_" + uuid.uuid4().hex[:24],
+            "type": "function",
+            "function": {"name": name, "arguments": args},
+        })
+    return calls
+
+
+def _claude_usage(usage: Any) -> SimpleNamespace:
+    usage = usage or {}
+
+    def _int(value: Any) -> int:
+        try:
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    prompt = (_int(usage.get("input_tokens")) + _int(usage.get("cache_creation_input_tokens"))
+              + _int(usage.get("cache_read_input_tokens")))
+    output = _int(usage.get("output_tokens"))
+    return SimpleNamespace(prompt_tokens=prompt, completion_tokens=output, total_tokens=prompt + output)
+
+
+def _claude_response(content: str | None, tool_calls: list[dict[str, Any]], usage: SimpleNamespace) -> SimpleNamespace:
+    message = SimpleNamespace(role="assistant", content=content, tool_calls=_wrap_tool_calls(tool_calls))
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=message,
+                                 finish_reason="tool_calls" if tool_calls else "stop", index=0)],
+        usage=usage,
+        model=f"claude/{CLAUDE_FALLBACK_MODEL}",
+        id="",
+    )
+
+
 def _complete_via_claude(
-    messages: list[dict[str, Any]], *, json_mode: bool = False
+    messages: list[dict[str, Any]],
+    *,
+    json_mode: bool = False,
+    tools: list[dict[str, Any]] | None = None,
+    tool_choice: Any = "auto",
 ) -> SimpleNamespace:
-    """Complete through `claude -p` on the Claude plan, never an Anthropic API key."""
+    """Complete through `claude -p` on the Claude plan, never an Anthropic API key.
+
+    With tools, and a tool_choice other than "none", Claude answers in a JSON schema:
+    a text and the tool calls that the caller runs.
+    """
     binary = shutil.which("claude")
     if not binary:
         candidate = Path.home() / ".local" / "bin" / "claude"
@@ -435,15 +642,17 @@ def _complete_via_claude(
         raise LLMError("claude command not found")
 
     system_parts: list[str] = []
-    chat: list[tuple[str, Any]] = []
+    chat_messages: list[dict[str, Any]] = []
     for m in messages:
-        role = str(m.get("role", "user"))
-        content = m.get("content")
-        if role == "system":
-            system_parts.append(_claude_content_text(content))
+        if str(m.get("role", "user")) == "system":
+            system_parts.append(_claude_content_text(m.get("content")))
         else:
-            chat.append((role, content))
-    has_media = any(_has_non_text_part(content) for _, content in chat)
+            chat_messages.append(m)
+    chat = _claude_chat(chat_messages)
+    has_media = any(_has_non_text_part(content) for _, content, _ in chat)
+
+    use_tools = bool(tools) and tool_choice != "none"
+    offered = _offered_tools(tools or [], tool_choice) if use_tools else []
 
     system = "\n\n".join(p for p in system_parts if p).strip()
     if not system:
@@ -452,27 +661,22 @@ def _complete_via_claude(
         system += (
             "\n\nAnswer with one JSON value and nothing else: no code fence, no commentary."
         )
+    if use_tools:
+        system += "\n\n" + _tool_instructions(offered)
 
     if has_media:
         content_list: list[dict[str, Any]] = []
-        labelled = len(chat) > 1 or (len(chat) == 1 and chat[0][0] != "user")
-        for role, content in chat:
-            if labelled:
-                label = "User" if role == "user" else "Assistant" if role == "assistant" else role.capitalize()
-                content_list.append({"type": "text", "text": f"{label}:"})
-            content_list.extend(_stream_content(content))
+        labelled = len(chat) > 1 or (len(chat) == 1 and chat[0][0] != "User")
+        for label, content, lines in chat:
+            content_list.extend(_media_parts(label, content, lines, labelled))
         prompt: Any = json.dumps(
             {"type": "user", "message": {"role": "user", "content": content_list}},
             ensure_ascii=False,
         ) + "\n"
-    elif len(chat) == 1 and chat[0][0] == "user":
+    elif len(chat) == 1 and chat[0][0] == "User":
         prompt = _claude_content_text(chat[0][1])
     else:
-        blocks = []
-        for role, content in chat:
-            label = "User" if role == "user" else "Assistant" if role == "assistant" else role.capitalize()
-            blocks.append(f"{label}: {_claude_content_text(content)}")
-        prompt = "\n\n".join(blocks)
+        prompt = "\n\n".join(_plain_block(label, content, lines) for label, content, lines in chat)
 
     cmd = [
         binary,
@@ -489,6 +693,8 @@ def _complete_via_claude(
     else:
         cmd += ["--output-format", "json"]
     cmd += ["--system-prompt", system]
+    if use_tools:
+        cmd += ["--json-schema", json.dumps(_tool_schema(offered, tool_choice), ensure_ascii=False)]
     # Only these variables reach the command, so no ANTHROPIC_API_KEY can bill a call.
     env = {k: os.environ[k] for k in _CLAUDE_ENV_KEYS if k in os.environ}
     workdir = tempfile.mkdtemp(prefix="agentkit-claude-")
@@ -543,6 +749,20 @@ def _complete_via_claude(
     def detail() -> str:
         return (result_text or stderr or stdout)[:300]
 
+    # `claude -p` exits with code 1 and still prints this JSON, so the limit and the
+    # sign-in checks come before the exit code.
+    if data is not None and data.get("is_error"):
+        status = data.get("api_error_status")
+        if status in (429, "429") or _CLAUDE_LIMIT_TEXT.search(result_text):
+            raise ClaudeLimitReached(
+                f"the Claude Haiku fallback reached Claude's usage limit: {detail()}"
+            )
+        if status in (401, "401"):
+            raise LLMError(
+                "the Claude Haiku fallback failed: Claude's sign-in has expired (HTTP 401). "
+                "A sandboxed command cannot renew it: one `claude -p` call outside the sandbox "
+                "renews it, or else run `claude auth login`."
+            )
     if proc.returncode != 0:
         raise LLMError(f"the Claude Haiku fallback failed (exit {proc.returncode}): {detail()}")
     if data is None:
@@ -550,31 +770,88 @@ def _complete_via_claude(
     if data.get("is_error"):
         raise LLMError(f"the Claude Haiku fallback errored: {detail()}")
 
+    usage = _claude_usage(data.get("usage"))
+    if use_tools:
+        obj = data.get("structured_output")
+        if not isinstance(obj, dict):
+            try:
+                obj = json.loads(result_text)
+            except ValueError:
+                obj = None
+        if not isinstance(obj, dict):
+            raise LLMError(f"the Claude Haiku fallback returned no tool answer: {detail()}")
+        text = str(obj.get("text") or "")
+        return _claude_response(text or None, _tool_call_dicts(obj.get("tool_calls")), usage)
+
     content = _strip_json_fence(result_text) if json_mode else result_text
-    usage = data.get("usage") or {}
+    return _claude_response(content, [], usage)
 
-    def _int(value: Any) -> int:
-        try:
-            return int(value or 0)
-        except (TypeError, ValueError):
-            return 0
 
-    input_tokens = _int(usage.get("input_tokens"))
-    cache_create = _int(usage.get("cache_creation_input_tokens"))
-    cache_read = _int(usage.get("cache_read_input_tokens"))
-    output_tokens = _int(usage.get("output_tokens"))
-    prompt_tokens = input_tokens + cache_create + cache_read
-    message = SimpleNamespace(role="assistant", content=content, tool_calls=[])
-    return SimpleNamespace(
-        choices=[SimpleNamespace(message=message, finish_reason="stop", index=0)],
-        usage=SimpleNamespace(
-            prompt_tokens=prompt_tokens,
-            completion_tokens=output_tokens,
-            total_tokens=prompt_tokens + output_tokens,
-        ),
-        model=f"claude/{CLAUDE_FALLBACK_MODEL}",
-        id="",
-    )
+def _complete_via_deepseek(
+    model: str,
+    messages: list[dict[str, Any]],
+    *,
+    max_tokens: int,
+    temperature: float,
+    json_mode: bool = False,
+    tools: list[dict[str, Any]] | None = None,
+    tool_choice: Any = None,
+    **extra: Any,
+) -> SimpleNamespace:
+    """Answer on the DeepSeek API with Chaehan's own key. It bills per call, so it runs
+    only after Claude's usage limit is reached."""
+    key = get_personal_deepseek_key()
+    if not key:
+        raise LLMError(
+            "no DeepSeek key: set DEEPSEEK_API_KEY, or add a 'deepseek' block with a 'key' "
+            "to ~/.local/share/opencode/auth.json"
+        )
+    # The direct API lists two models: the pro one for the smart alias, flash for the rest.
+    api_model = "deepseek-v4-pro" if "pro" in _strip_provider_prefix(model).lower() else "deepseek-flash"
+    kwargs: dict[str, Any] = {
+        "model": api_model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        **extra,
+    }
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+    if tools:
+        kwargs["tools"] = tools
+        kwargs["tool_choice"] = tool_choice if tool_choice is not None else "auto"
+    kwargs["api_base"] = os.environ.get("DEEPSEEK_API_BASE") or _DEEPSEEK_BASE
+    kwargs["api_key"] = key
+    print(_DEEPSEEK_NOTICE, file=sys.stderr)
+    resp = _post_completion(**kwargs)
+    resp.model = f"deepseek-api/{api_model}"
+    return resp
+
+
+def _answer_after_go_failed(
+    go_exc: Exception,
+    *,
+    claude: Callable[[], Any],
+    deepseek: Callable[[], Any],
+) -> Any:
+    """The fallback chain after OpenCode Go failed: Claude Haiku, then DeepSeek.
+
+    AGENTKIT_LLM_FALLBACK "0" stops at Go; "haiku" stops before DeepSeek; any other
+    value runs the whole chain. DeepSeek is reached only after a ClaudeLimitReached.
+    """
+    mode = os.environ.get("AGENTKIT_LLM_FALLBACK", "")
+    if mode == "0":
+        raise LLMError(str(go_exc)) from go_exc
+    try:
+        return claude()
+    except Exception as claude_exc:
+        failure = f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {claude_exc}"
+        if mode == "haiku" or not isinstance(claude_exc, ClaudeLimitReached):
+            raise LLMError(failure) from claude_exc
+    try:
+        return deepseek()
+    except Exception as ds_exc:
+        raise LLMError(f"{failure}; DeepSeek API failed: {ds_exc}") from ds_exc
 
 
 def complete(
@@ -590,9 +867,11 @@ def complete(
 ) -> str:
     """Send a chat completion request. Returns the response text.
 
-    Cloud models use the OpenCode Go subscription key; when it is absent or
-    the request fails, Claude Haiku answers through `claude -p` on the Claude
-    plan. Local aliases never fall back.
+    Cloud models answer through the OpenCode Go subscription. When Go refuses or has
+    no key, the chain is Claude Haiku (`claude -p` on the Claude plan), then the
+    DeepSeek API with Chaehan's own key, which is tried only when Claude's usage
+    limit is reached. AGENTKIT_LLM_FALLBACK "0" turns the chain off and "haiku"
+    stops it before DeepSeek. Local aliases never fall back.
 
     Args:
         messages: Chat messages in OpenAI format.
@@ -633,14 +912,14 @@ def complete(
                 # Test suites of the repositories that use agentkit reached the real
                 # Haiku through unmocked calls on 2026-12-24; AGENTKIT_LLM_FALLBACK=0
                 # keeps them off it and raises the OpenCode Go error alone.
-                if os.environ.get("AGENTKIT_LLM_FALLBACK") == "0":
-                    raise LLMError(str(go_exc)) from go_exc
-                try:
-                    resp = _complete_via_claude(messages, json_mode=json_mode)
-                except Exception as claude_exc:
-                    raise LLMError(
-                        f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {claude_exc}"
-                    ) from claude_exc
+                resp = _answer_after_go_failed(
+                    go_exc,
+                    claude=lambda: _complete_via_claude(messages, json_mode=json_mode),
+                    deepseek=lambda: _complete_via_deepseek(
+                        model, messages, max_tokens=max_tokens, temperature=temperature,
+                        json_mode=json_mode, **extra_kwargs,
+                    ),
+                )
         else:
             kwargs = _build_completion_kwargs(
                 model=model,
@@ -716,14 +995,15 @@ def complete_with_tools(
 ) -> Any:
     """Send a chat completion request with tool definitions.
 
-    Returns the raw response object. Consumers parse tool calls themselves.
-    There is no Claude Haiku fallback: `claude -p` cannot return a caller's
-    tool calls.
+    Returns the response object (SimpleNamespace with .choices, .usage, .model).
+    Cloud aliases follow the same chain as `complete`: OpenCode Go, then Claude
+    Haiku, then the DeepSeek API only after Claude's usage limit. Haiku answers the
+    tools as a JSON schema and returns the calls in the same shape as the API does.
 
     Args:
         messages: Chat messages in OpenAI format.
         tools: List of OpenAI function tool definitions.
-        tool_choice: ``"auto"``, ``"none"``, or a specific tool dict.
+        tool_choice: ``"auto"``, ``"none"``, ``"required"``, or a specific tool dict.
         alias: Model alias.
         max_tokens: Maximum tokens to generate.
         temperature: Sampling temperature.
@@ -732,17 +1012,35 @@ def complete_with_tools(
         **extra_kwargs: Passed to the API as JSON body fields.
 
     Returns:
-        Raw response object (SimpleNamespace with .choices, .usage, .model).
+        Response object with the message's text and tool calls.
     """
     model = resolve_model(alias, aliases=aliases)
 
     try:
-        if _is_cloud_route(alias, model) and not _get_go_api_key():
-            raise LLMError(
-                "No OpenCode Go API key found, and the Claude Haiku fallback runs through "
-                "the `claude -p` command line, which cannot return a caller's tool calls: "
-                "complete_with_tools has no fallback."
-            )
+        if _is_cloud_route(alias, model):
+            try:
+                kwargs = _build_completion_kwargs(
+                    model=model,
+                    alias=alias,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    **extra_kwargs,
+                )
+                kwargs["tools"] = tools
+                kwargs["tool_choice"] = tool_choice
+                return _post_completion(**kwargs)
+            except Exception as go_exc:
+                return _answer_after_go_failed(
+                    go_exc,
+                    claude=lambda: _complete_via_claude(
+                        messages, tools=tools, tool_choice=tool_choice,
+                    ),
+                    deepseek=lambda: _complete_via_deepseek(
+                        model, messages, max_tokens=max_tokens, temperature=temperature,
+                        tools=tools, tool_choice=tool_choice, **extra_kwargs,
+                    ),
+                )
         kwargs = _build_completion_kwargs(
             model=model,
             alias=alias,
