@@ -20,25 +20,34 @@ NOON = dt.datetime(2030, 1, 2, 12, 0, 0)
 
 @pytest.fixture(autouse=True)
 def _fallback_switch_restored(monkeypatch):
-    """check() sets AGENTKIT_LLM_FALLBACK for the batch it passes; monkeypatch restores it after each test."""
+    """check() may remove an AGENTKIT_LLM_FALLBACK=deepseek approval for the batch it passes; monkeypatch restores it after each test."""
     monkeypatch.delenv("AGENTKIT_LLM_FALLBACK", raising=False)
 
 
-def test_a_passing_batch_sets_the_haiku_only_fallback() -> None:
+@pytest.mark.parametrize("value", ["deepseek", " DeepSeek "])
+def test_a_passing_batch_drops_the_deepseek_approval(monkeypatch, value) -> None:
+    monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", value)
     guard.check("claude/claude-haiku", 5, 1, "test", now=NOON)
-    assert os.environ["AGENTKIT_LLM_FALLBACK"] == "haiku"
+    assert "AGENTKIT_LLM_FALLBACK" not in os.environ
 
 
-def test_a_switch_already_at_zero_stays_zero(monkeypatch) -> None:
-    monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "0")
+@pytest.mark.parametrize("value", ["0", "1", "haiku", ""])
+def test_a_passing_batch_leaves_other_values_alone(monkeypatch, value) -> None:
+    monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", value)
     guard.check("claude/claude-haiku", 5, 1, "test", now=NOON)
-    assert os.environ["AGENTKIT_LLM_FALLBACK"] == "0"
+    assert os.environ["AGENTKIT_LLM_FALLBACK"] == value
 
 
-def test_a_refused_batch_sets_no_fallback() -> None:
+def test_a_passing_batch_without_the_variable_sets_none() -> None:
+    guard.check("claude/claude-haiku", 5, 1, "test", now=NOON)
+    assert "AGENTKIT_LLM_FALLBACK" not in os.environ
+
+
+def test_a_refused_batch_keeps_the_deepseek_approval(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", "deepseek")
     with pytest.raises(guard.ExperimentRefused):
         guard.check("deepseek/deepseek-flash", 1, 1, "test", now=NOON)
-    assert "AGENTKIT_LLM_FALLBACK" not in os.environ
+    assert os.environ["AGENTKIT_LLM_FALLBACK"] == "deepseek"
 
 
 @pytest.mark.parametrize("model", [

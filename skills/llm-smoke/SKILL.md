@@ -7,8 +7,9 @@ description: Verify agentkit LLM auth + connectivity end to end. Use when an LLM
 
 Run the helper to confirm that a completion succeeds and which model gave it:
 OpenCode Go while its subscription runs, else Claude Haiku through the `claude`
-command on Chaehan's Claude plan, else, only when Claude's usage limit is
-reached, the DeepSeek API on Chaehan's own key, which bills per call.
+command on Chaehan's Claude plan. At Claude's usage limit the call waits until the
+limit lifts. The DeepSeek API bills per call and answers only on Chaehan's approval
+(`AGENTKIT_LLM_FALLBACK=deepseek` in front of that one command, RULES.md 262).
 
 ## Steps
 1. `python skills/llm-smoke/scripts/llm_smoke.py [alias]` (default alias: `fast`).
@@ -19,8 +20,7 @@ reached, the DeepSeek API on Chaehan's own key, which bills per call.
    - `response:` should be a short non-empty string.
    - `cost_usd:` is the estimated cost (from the pricing table in `_litellm.py`).
 3. If it fails, the printed exception names the error of each. `AGENTKIT_LLM_FALLBACK=0`
-   in the environment turns both fallbacks off (the test suites set it), and
-   `AGENTKIT_LLM_FALLBACK=haiku` only the billed one (experiments set it).
+   in the environment turns the fallback off (the test suites set it).
 4. "Claude's sign-in has expired" inside Claude Code's sandbox: the sign-in lasts
    ~9 hours and a sandboxed command cannot renew it. One `claude -p` call
    outside the sandbox renews it. When that fails too, the terminal's sign-in has

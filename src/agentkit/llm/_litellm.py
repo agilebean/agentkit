@@ -5,9 +5,10 @@ completions API format, so litellm's multi-provider normalization is not
 needed. Uses stdlib urllib.request instead. When OpenCode Go fails or has no
 key, the cloud route falls back to Claude Haiku through the Claude Code
 command line on Chaehan's Claude plan, never through an Anthropic API key.
-When Claude's usage limit is reached, the chain goes on to the DeepSeek API
-with Chaehan's own key, the only step that bills per call (AGENTKIT_LLM_FALLBACK
-switches the chain off or stops it before DeepSeek).
+When Claude's usage limit is reached, the call waits until the limit lifts.
+The DeepSeek API with Chaehan's own key bills per call, so it answers only in
+a run that Chaehan approved with AGENTKIT_LLM_FALLBACK=deepseek.
+AGENTKIT_LLM_FALLBACK=0 turns the chain off.
 
 For local MLX models see ``agentkit.llm.mlx``.
 """
@@ -447,7 +448,13 @@ def _stream_content(content: Any) -> list[dict[str, Any]]:
 
 
 class ClaudeLimitReached(LLMError):
-    """Claude's usage limit on the plan is reached. Only this failure may reach the DeepSeek API."""
+    """Claude's usage limit on the plan is reached. The call waits for it to lift; only a run
+    approved with AGENTKIT_LLM_FALLBACK=deepseek sends it to the DeepSeek API instead.
+    ``claude_text`` is Claude's own text for the limit."""
+
+    def __init__(self, message: str, claude_text: str = "") -> None:
+        super().__init__(message)
+        self.claude_text = claude_text
 
 
 # The text Claude Code prints when the limit is reached; `claude -p` exits with code 1 then.
@@ -455,6 +462,10 @@ _CLAUDE_LIMIT_TEXT = re.compile(r"hit your .{0,20}limit|usage limit reached", re
 _DEEPSEEK_NOTICE = ("agentkit: Claude's usage limit is reached; answering on the DeepSeek API, "
                     "which bills per call")
 _DEEPSEEK_BASE = "https://api.deepseek.com/v1"
+# A limit waits: one try every _LIMIT_RETRY_S, for at most _LIMIT_MAX_WAIT_S of wall-clock
+# time (a week is the longest limit Claude sets, and the Mac may sleep meanwhile).
+_LIMIT_RETRY_S = 600
+_LIMIT_MAX_WAIT_S = 8 * 24 * 3600
 
 
 def _tool_field(obj: Any, key: str, default: Any = None) -> Any:
@@ -755,7 +766,8 @@ def _complete_via_claude(
         status = data.get("api_error_status")
         if status in (429, "429") or _CLAUDE_LIMIT_TEXT.search(result_text):
             raise ClaudeLimitReached(
-                f"the Claude Haiku fallback reached Claude's usage limit: {detail()}"
+                f"the Claude Haiku fallback reached Claude's usage limit: {detail()}",
+                claude_text=detail(),
             )
         if status in (401, "401"):
             raise LLMError(
@@ -798,8 +810,9 @@ def _complete_via_deepseek(
     tool_choice: Any = None,
     **extra: Any,
 ) -> SimpleNamespace:
-    """Answer on the DeepSeek API with Chaehan's own key. It bills per call, so it runs
-    only after Claude's usage limit is reached."""
+    """Answer on the DeepSeek API with Chaehan's own key. It bills per call, so it runs only
+    in a run that Chaehan approved with AGENTKIT_LLM_FALLBACK=deepseek. Nothing else calls it."""
+    _require_deepseek_approval()
     key = get_personal_deepseek_key()
     if not key:
         raise LLMError(
@@ -828,30 +841,79 @@ def _complete_via_deepseek(
     return resp
 
 
+def _deepseek_approved() -> bool:
+    """True when Chaehan approved the billed DeepSeek API for this run."""
+    return os.environ.get("AGENTKIT_LLM_FALLBACK", "").strip().lower() == "deepseek"
+
+
+def _require_deepseek_approval() -> None:
+    """The gate in front of the billed DeepSeek API; every call to it passes here first."""
+    if not _deepseek_approved():
+        raise LLMError(
+            "the DeepSeek API bills per call and needs Chaehan's approval: "
+            "AGENTKIT_LLM_FALLBACK=deepseek"
+        )
+
+
+def _wait_for_claude(claude: Callable[[], Any], go_exc: Exception, limit: ClaudeLimitReached) -> Any:
+    """Wait for Claude's usage limit to lift, one try every _LIMIT_RETRY_S, and return the
+    first answer. Another failure, or the end of _LIMIT_MAX_WAIT_S, raises LLMError."""
+    print(
+        f"agentkit: Claude's usage limit is reached ({limit.claude_text}); waiting until it "
+        "lifts, one try every 10 minutes. The DeepSeek API bills per call and runs only when "
+        "Chaehan approves it.",
+        file=sys.stderr,
+    )
+    started = time.time()
+    while True:
+        time.sleep(_LIMIT_RETRY_S)
+        try:
+            answer = claude()
+        except ClaudeLimitReached as again:
+            if time.time() - started >= _LIMIT_MAX_WAIT_S:
+                raise LLMError(
+                    f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {again}; "
+                    "Claude's usage limit did not lift within 8 days"
+                ) from again
+            continue
+        except Exception as exc:
+            raise LLMError(
+                f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {exc}"
+            ) from exc
+        print("agentkit: Claude's usage limit has lifted", file=sys.stderr)
+        return answer
+
+
 def _answer_after_go_failed(
     go_exc: Exception,
     *,
     claude: Callable[[], Any],
     deepseek: Callable[[], Any],
 ) -> Any:
-    """The fallback chain after OpenCode Go failed: Claude Haiku, then DeepSeek.
+    """The fallback chain after OpenCode Go failed: Claude Haiku, then the DeepSeek API.
 
-    AGENTKIT_LLM_FALLBACK "0" stops at Go; "haiku" stops before DeepSeek; any other
-    value runs the whole chain. DeepSeek is reached only after a ClaudeLimitReached.
+    AGENTKIT_LLM_FALLBACK "0" stops at Go. A usage limit of Claude makes the call wait
+    until the limit lifts; only a run approved with AGENTKIT_LLM_FALLBACK=deepseek
+    sends it to DeepSeek instead. Any other Claude failure raises at once.
     """
-    mode = os.environ.get("AGENTKIT_LLM_FALLBACK", "")
-    if mode == "0":
+    if os.environ.get("AGENTKIT_LLM_FALLBACK", "").strip().lower() == "0":
         raise LLMError(str(go_exc)) from go_exc
     try:
         return claude()
+    except ClaudeLimitReached as limit:
+        if not _deepseek_approved():
+            return _wait_for_claude(claude, go_exc, limit)
+        try:
+            return deepseek()
+        except Exception as ds_exc:
+            raise LLMError(
+                f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {limit}; "
+                f"DeepSeek API failed: {ds_exc}"
+            ) from ds_exc
     except Exception as claude_exc:
-        failure = f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {claude_exc}"
-        if mode == "haiku" or not isinstance(claude_exc, ClaudeLimitReached):
-            raise LLMError(failure) from claude_exc
-    try:
-        return deepseek()
-    except Exception as ds_exc:
-        raise LLMError(f"{failure}; DeepSeek API failed: {ds_exc}") from ds_exc
+        raise LLMError(
+            f"OpenCode Go failed: {go_exc}; Claude Haiku fallback failed: {claude_exc}"
+        ) from claude_exc
 
 
 def complete(
@@ -868,10 +930,11 @@ def complete(
     """Send a chat completion request. Returns the response text.
 
     Cloud models answer through the OpenCode Go subscription. When Go refuses or has
-    no key, the chain is Claude Haiku (`claude -p` on the Claude plan), then the
-    DeepSeek API with Chaehan's own key, which is tried only when Claude's usage
-    limit is reached. AGENTKIT_LLM_FALLBACK "0" turns the chain off and "haiku"
-    stops it before DeepSeek. Local aliases never fall back.
+    no key, the chain is Claude Haiku (`claude -p` on the Claude plan). When Claude's
+    usage limit is reached, the call waits until it lifts, one try every 10 minutes.
+    The DeepSeek API with Chaehan's own key bills per call, so it answers only in a run
+    approved with AGENTKIT_LLM_FALLBACK=deepseek. AGENTKIT_LLM_FALLBACK "0" turns the
+    chain off. Local aliases never fall back.
 
     Args:
         messages: Chat messages in OpenAI format.
@@ -997,8 +1060,9 @@ def complete_with_tools(
 
     Returns the response object (SimpleNamespace with .choices, .usage, .model).
     Cloud aliases follow the same chain as `complete`: OpenCode Go, then Claude
-    Haiku, then the DeepSeek API only after Claude's usage limit. Haiku answers the
-    tools as a JSON schema and returns the calls in the same shape as the API does.
+    Haiku, which waits out Claude's usage limit; the DeepSeek API answers only in a
+    run approved with AGENTKIT_LLM_FALLBACK=deepseek. Haiku answers the tools as a
+    JSON schema and returns the calls in the same shape as the API does.
 
     Args:
         messages: Chat messages in OpenAI format.

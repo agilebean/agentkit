@@ -26,6 +26,7 @@ from agentkit.llm._litellm import (
     _build_completion_kwargs,
     _build_headers,
     _complete_via_claude,
+    _complete_via_deepseek,
     _get_go_api_key,
 )
 
@@ -233,8 +234,12 @@ POST = "agentkit.llm._litellm._post_completion"
 RUN = "agentkit.llm._litellm.subprocess.run"
 WHICH = "agentkit.llm._litellm.shutil.which"
 LIMIT_TEXT = "You've hit your limit · resets 5pm"
-LIMIT_LINE = ("agentkit: Claude's usage limit is reached; answering on the DeepSeek API, "
-              "which bills per call")
+DEEPSEEK_LINE = ("agentkit: Claude's usage limit is reached; answering on the DeepSeek API, "
+                 "which bills per call")
+WAIT_LINE = ("agentkit: Claude's usage limit is reached (You've hit your limit \u00b7 resets 5pm); "
+             "waiting until it lifts, one try every 10 minutes. The DeepSeek API bills per call "
+             "and runs only when Chaehan approves it.")
+LIFTED_LINE = "agentkit: Claude's usage limit has lifted"
 TOOL_LOOKUP = {"type": "function", "function": {
     "name": "lookup", "description": "Look up a term in the glossary.",
     "parameters": {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]},
@@ -710,12 +715,9 @@ class TestToolHistoryRendersAsText:
 
 
 class TestClaudeLimitReachesDeepSeek:
-    def _setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str | None = None) -> None:
+    def _setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str = "deepseek") -> None:
         monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
-        if mode is None:
-            _enable_fallback(monkeypatch)
-        else:
-            monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", mode)
+        monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", mode)
         monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-personal")
         monkeypatch.delenv("DEEPSEEK_API_BASE", raising=False)
         monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json")
@@ -741,7 +743,7 @@ class TestClaudeLimitReachesDeepSeek:
         assert records[0]["model"] == "deepseek-api/deepseek-v4-pro"
         assert records[0]["cost_usd"] > 0
         assert records[0]["error"] is None
-        assert LIMIT_LINE in capsys.readouterr().err.splitlines()
+        assert DEEPSEEK_LINE in capsys.readouterr().err.splitlines()
 
     def test_complete_with_tools_on_fast_answers_on_deepseek_flash(self, tmp_path: Path,
                                                                    monkeypatch: pytest.MonkeyPatch, capsys):
@@ -763,7 +765,7 @@ class TestClaudeLimitReachesDeepSeek:
         assert ds["tools"] == [TOOL_LOOKUP] and ds["tool_choice"] == "auto"
         assert resp.model == "deepseek-api/deepseek-flash"
         assert resp.choices[0].message.tool_calls[0].function.name == "lookup"
-        assert LIMIT_LINE in capsys.readouterr().err.splitlines()
+        assert DEEPSEEK_LINE in capsys.readouterr().err.splitlines()
 
     @pytest.mark.parametrize("result,status", [
         ("You've hit your limit · resets 5pm", None),
@@ -817,22 +819,7 @@ class TestClaudeLimitReachesDeepSeek:
                     with pytest.raises(LLMError, match="no DeepSeek key"):
                         complete([{"role": "user", "content": "hi"}], alias="smart")
         assert len(calls) == 1
-        assert LIMIT_LINE not in capsys.readouterr().err
-
-    def test_haiku_mode_keeps_the_limit_off_deepseek(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        self._setup(tmp_path, monkeypatch, mode="haiku")
-        fake, _ = _claude_run(_claude_error_stdout(LIMIT_TEXT, status=429), returncode=1)
-        calls: list = []
-        with patch(POST, side_effect=_go_down(calls, _mock_response("x"))):
-            with patch(RUN, side_effect=fake):
-                with patch(WHICH, return_value="/usr/bin/claude"):
-                    with pytest.raises(LLMError, match="Go API unavailable") as exc:
-                        complete([{"role": "user", "content": "hi"}], alias="smart")
-                    with pytest.raises(LLMError, match="Claude Haiku fallback failed"):
-                        complete_with_tools([{"role": "user", "content": "hi"}],
-                                            tools=[TOOL_LOOKUP], alias="smart")
-        assert "DeepSeek" not in str(exc.value)
-        assert len(calls) == 2  # one Go call per function, no DeepSeek call
+        assert DEEPSEEK_LINE not in capsys.readouterr().err
 
     def test_switch_off_never_calls_claude_or_deepseek_for_tools(self, tmp_path: Path,
                                                                  monkeypatch: pytest.MonkeyPatch):
@@ -942,6 +929,195 @@ class TestBuildKwargsIgnoresPersonalDeepSeekKey:
                 max_tokens=100,
                 temperature=0.5,
             )
+
+
+@pytest.fixture(autouse=True)
+def _no_real_sleep(monkeypatch: pytest.MonkeyPatch):
+    """No test may really sleep: the waiting tests replace time.sleep with the fake clock.
+    AGENTKIT_LLM_FALLBACK is unset here, so the default is what each test sees."""
+    def refuse(seconds):
+        raise AssertionError(f"a test tried to sleep {seconds} s")
+    monkeypatch.setattr("agentkit.llm._litellm.time.sleep", refuse)
+    monkeypatch.delenv("AGENTKIT_LLM_FALLBACK", raising=False)
+
+
+class FakeClock:
+    """Stands in for time.time and time.sleep: a sleep advances the clock at once."""
+
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+        self.sleeps: list[float] = []
+
+    def time(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    fake = FakeClock()
+    monkeypatch.setattr("agentkit.llm._litellm.time.time", fake.time)
+    monkeypatch.setattr("agentkit.llm._litellm.time.sleep", fake.sleep)
+    return fake
+
+
+def _claude_replies(*replies):
+    """Each `claude -p` call gets the next (stdout, returncode) pair, in order."""
+    seen: dict[str, Any] = {"calls": 0}
+
+    def fake_run(cmd, **kwargs):
+        stdout, returncode = replies[seen["calls"]]
+        seen["calls"] += 1
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr="")
+
+    return fake_run, seen
+
+
+def _go_down_billing_refused(calls: list):
+    """A _post_completion stand-in: Go is down; any call to the DeepSeek API fails the test."""
+    def fake(**kwargs):
+        calls.append(kwargs)
+        if kwargs["api_base"].startswith("https://api.deepseek.com"):
+            raise AssertionError("the DeepSeek API was called without approval")
+        raise RuntimeError("Go API unavailable")
+    return fake
+
+
+def _no_deepseek_call(calls: list) -> bool:
+    return all(not c["api_base"].startswith("https://api.deepseek.com") for c in calls)
+
+
+class TestClaudeLimitWaits:
+    def _setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+        monkeypatch.setenv("OPENCODE_API_KEY", "sk-go")
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-personal")
+        monkeypatch.delenv("DEEPSEEK_API_BASE", raising=False)
+        monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", tmp_path / "nonexistent.json")
+        if value is not None:
+            monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", value)
+
+    def test_default_waits_until_haiku_answers_and_never_bills(self, tmp_path: Path,
+                                                               monkeypatch: pytest.MonkeyPatch,
+                                                               clock: FakeClock, capsys):
+        self._setup(tmp_path, monkeypatch, None)
+        limit = _claude_error_stdout(LIMIT_TEXT, status=429)
+        fake, seen = _claude_replies((limit, 1), (limit, 1), (_claude_json("from haiku"), 0))
+        calls: list = []
+        with patch(POST, side_effect=_go_down_billing_refused(calls)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    out = complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert out == "from haiku"
+        assert seen["calls"] == 3
+        assert clock.sleeps == [600, 600]
+        assert _no_deepseek_call(calls)
+        lines = capsys.readouterr().err.splitlines()
+        assert [line for line in lines if line.startswith("agentkit: Claude's usage limit is reached")] == [WAIT_LINE]
+        assert LIFTED_LINE in lines
+
+    @pytest.mark.parametrize("value", [None, "", "1", "true", "haiku", "deepseek-please"])
+    def test_any_other_value_waits(self, value, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                   clock: FakeClock):
+        self._setup(tmp_path, monkeypatch, value)
+        fake, _ = _claude_replies((_claude_error_stdout(LIMIT_TEXT, status=429), 1),
+                                  (_claude_json("from haiku"), 0))
+        calls: list = []
+        with patch(POST, side_effect=_go_down_billing_refused(calls)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    out = complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert out == "from haiku"
+        assert clock.sleeps == [600]
+        assert _no_deepseek_call(calls)
+
+    @pytest.mark.parametrize("value", ["deepseek", " DeepSeek "])
+    def test_approved_value_bills_deepseek_at_once_without_waiting(self, value, tmp_path: Path,
+                                                                   monkeypatch: pytest.MonkeyPatch,
+                                                                   clock: FakeClock, capsys):
+        self._setup(tmp_path, monkeypatch, value)
+        fake, seen = _claude_replies((_claude_error_stdout(LIMIT_TEXT, status=429), 1))
+        calls: list = []
+        with patch(POST, side_effect=_go_down(calls, _mock_response("from deepseek"))):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    out = complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert out == "from deepseek"
+        assert seen["calls"] == 1
+        assert clock.sleeps == []
+        assert calls[1]["api_base"] == "https://api.deepseek.com/v1"
+        assert DEEPSEEK_LINE in capsys.readouterr().err.splitlines()
+
+    def test_complete_with_tools_default_waits_and_never_bills(self, tmp_path: Path,
+                                                               monkeypatch: pytest.MonkeyPatch,
+                                                               clock: FakeClock):
+        self._setup(tmp_path, monkeypatch, None)
+        fake, _ = _claude_replies(
+            (_claude_error_stdout(LIMIT_TEXT, status=429), 1),
+            (_claude_structured({"text": "", "tool_calls": [{"name": "lookup", "arguments": {"q": "x"}}]}), 0),
+        )
+        calls: list = []
+        with patch(POST, side_effect=_go_down_billing_refused(calls)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    resp = complete_with_tools([{"role": "user", "content": "x"}],
+                                               tools=[TOOL_LOOKUP], alias="fast")
+        assert resp.choices[0].message.tool_calls[0].function.name == "lookup"
+        assert clock.sleeps == [600]
+        assert _no_deepseek_call(calls)
+
+    def test_wait_ends_after_eight_days_with_both_failures(self, tmp_path: Path,
+                                                           monkeypatch: pytest.MonkeyPatch,
+                                                           clock: FakeClock):
+        self._setup(tmp_path, monkeypatch, None)
+        fake, _ = _claude_run(_claude_error_stdout(LIMIT_TEXT, status=429), returncode=1)
+        calls: list = []
+        with patch(POST, side_effect=_go_down_billing_refused(calls)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError, match="8 days") as exc:
+                        complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert "OpenCode Go failed" in str(exc.value)
+        assert "Claude Haiku fallback failed" in str(exc.value)
+        assert clock.sleeps == [600] * (8 * 24 * 3600 // 600)
+        assert _no_deepseek_call(calls)
+
+    def test_another_failure_while_waiting_raises_and_stays_off_deepseek(self, tmp_path: Path,
+                                                                         monkeypatch: pytest.MonkeyPatch,
+                                                                         clock: FakeClock):
+        self._setup(tmp_path, monkeypatch, None)
+        fake, _ = _claude_replies(
+            (_claude_error_stdout(LIMIT_TEXT, status=429), 1),
+            (_claude_error_stdout("Request rejected", status=None), 1),
+        )
+        calls: list = []
+        with patch(POST, side_effect=_go_down_billing_refused(calls)):
+            with patch(RUN, side_effect=fake):
+                with patch(WHICH, return_value="/usr/bin/claude"):
+                    with pytest.raises(LLMError, match="Claude Haiku fallback failed") as exc:
+                        complete([{"role": "user", "content": "hi"}], alias="smart")
+        assert clock.sleeps == [600]
+        assert "DeepSeek" not in str(exc.value)
+        assert _no_deepseek_call(calls)
+
+    @pytest.mark.parametrize("value", [None, "1", "haiku"])
+    def test_deepseek_helper_refuses_without_approval_before_reading_the_key(
+        self, value, monkeypatch: pytest.MonkeyPatch
+    ):
+        if value is not None:
+            monkeypatch.setenv("AGENTKIT_LLM_FALLBACK", value)
+
+        def key_read():
+            raise AssertionError("the DeepSeek key was read without approval")
+
+        monkeypatch.setattr("agentkit.llm._litellm.get_personal_deepseek_key", key_read)
+        with patch(POST, side_effect=AssertionError("the DeepSeek API was called")):
+            with pytest.raises(LLMError, match="AGENTKIT_LLM_FALLBACK=deepseek"):
+                _complete_via_deepseek("deepseek/deepseek-v4-pro", [{"role": "user", "content": "hi"}],
+                                       max_tokens=10, temperature=0.3)
+
 
 class TestOtherLimitsAreNotTheUsageLimit:
     @pytest.mark.parametrize("text", ["Context limit reached", "Budget limit reached ($1)"])
