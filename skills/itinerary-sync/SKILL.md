@@ -1,6 +1,6 @@
 ---
 name: itinerary-sync
-description: Write Chaehan's travel dates and his flight, train, hotel, apartment and rental-car bookings into travel.md, travelitinerary.csv and the year's Evernote itinerary note in one pass, inferring the itinerary rows from a booking's own dates. Runs in opencode on DeepSeek with the Evernote MCP. Use when Chaehan states travel dates or moves one in chat, mentions or forwards a booking, or right after the booking-confirmation-note skill has made a note.
+description: Write Chaehan's travel dates and his flight, train, hotel, apartment and rental-car bookings into travel.md, travelitinerary.csv and the year's Evernote itinerary note in one pass, inferring the itinerary rows from a booking's own dates. In Claude Code a Claude Haiku subagent runs it. Use when Chaehan states travel dates or moves one in chat, mentions or forwards a booking, or right after the booking-confirmation-note skill has made a note.
 ---
 
 # itinerary-sync
@@ -77,19 +77,23 @@ Chaehan's rules, 2026-11-07, which the script applies:
    moves the Osaka arrival, so the Melbourne flight before it moves too (failure 271).
 6. **Commit and push** `memory/travel.md` and `memory/travelitinerary.csv` by filename (rule 3).
 
-## Outside opencode
+## In Claude Code
 
-Claude Code has no Evernote MCP, so it runs this skill in opencode on DeepSeek, with a brief that
-names the input ("Run the itinerary-sync skill (read
-~/Software/Prototypes/agentkit/skills/itinerary-sync/SKILL.md) for: <his words or the booking
-notes' titles and guids>"):
+Claude hands the skill to a Haiku subagent (Agent tool, `model: "haiku"`, RULES.md 262) with a brief
+that names the input: "Run the itinerary-sync skill (read
+~/Software/Prototypes/agentkit/skills/itinerary-sync/SKILL.md) for: <his words or the booking notes'
+titles and guids>". Claude Code has no `execute`, so the subagent does the steps of the printed code
+(step 4) one at a time, within the 15 minutes the script waits:
 
-```
-python3 ~/Software/Prototypes/agentkit/skills/evernote/scripts/note_test.py --brief <brief.md> --out <folder> --cwd <socrates folder> --title "itinerary sync"
-```
-
-`<folder>/report.md` names the provider and model, the steps and cost, and the agent's last
-message, which holds the sync report.
+1. `get_note` for each id in `ids`. A long read is saved to a file whose path the result names; a
+   short one is written to a file as shown.
+2. Put them into one JSON file, `{"<id>": "<that file's text>", ...}`, written by a short python3
+   script, and send it: `curl -s --noproxy '*' --data-binary @before.json http://127.0.0.1:<port>/plan`.
+   The answer holds `ops`, the edits per note, or `error`, which ends the run. With
+   `--dry-run` the edits are empty lists, and the report of step 4 still names every planned change.
+3. `edit_note` once per edit, mode `replace`, with `find` and `content` copied exactly.
+4. `get_note` again for each id, the same JSON file from the new reads, sent to `/done`. The answer
+   is the report of step 5, and only this call writes travel.md and the CSV.
 
 ## Test without Evernote
 

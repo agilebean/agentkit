@@ -26,6 +26,14 @@ local bridge hands that call its data and checks what comes back.
     python3 note_build.py link "<words>"
     python3 note_build.py write <dir>
 
+Claude Code has no execute call: a Claude Haiku subagent makes the Evernote calls one at a time, and these
+commands give it each value (the section "the Claude Code route" below holds them):
+
+    python3 note_build.py plan <dir> [--before <file>] [--linked <guid>=<file> ...]
+    python3 note_build.py created <dir> <guid>
+    python3 note_build.py upload <dir> <hash> <url>
+    python3 note_build.py done <dir> --after <file> [--got <hash>=<downloadUrl> ...]
+
 `next` always prints the one step that is due, or what to fix in it.
 
 `init --as-is <file>` takes a text written elsewhere (by Claude in Claude Code, or by Chaehan) as the note:
@@ -1836,33 +1844,263 @@ def socrates_python() -> None:
         raise
 
 
-def cmd_plan(a) -> int:
-    """Write the find and the content of a section's edit_note call, from a saved get_note result."""
-    socrates_python()
-    d = Path(a.dir).resolve()
-    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-    if not meta.get("replace_section"):
-        print("plan writes one section (init --as-is --replace-section); a whole note is written with write")
+PIECE_MAX = 6000  # the most characters of one edit_note content a plan puts in one piece
+PLAN_PIECE = "plan_content_{:02d}.enml"
+VOID_TAGS = {"br", "img", "hr", "en-media", "meta", "input", "col", "area", "base", "link", "wbr", "source"}
+
+
+def split_content(content: str) -> list[str]:
+    """The content cut before each top-level h1 or h2, neighbouring sections joined while the piece stays under
+    PIECE_MAX. A section of its own over PIECE_MAX stays whole, so the pieces always join back to the content."""
+    stack, cuts = [], [0]
+    for m in re.finditer(r"<(/?)([a-zA-Z][\w-]*)\b[^>]*?(/?)>", content):
+        closing, name, selfclosing = m.group(1), m.group(2).lower(), m.group(3)
+        if closing:
+            if name in stack:
+                del stack[len(stack) - 1 - stack[::-1].index(name):]
+            continue
+        if name in ("h1", "h2") and not stack and m.start() > 0:
+            cuts.append(m.start())
+        if not selfclosing and name not in VOID_TAGS:
+            stack.append(name)
+    cuts.append(len(content))
+    pieces = []
+    for a, b in zip(cuts, cuts[1:]):
+        section = content[a:b]
+        if pieces and len(pieces[-1]) + len(section) < PIECE_MAX:
+            pieces[-1] += section
+        else:
+            pieces.append(section)
+    return pieces or [""]
+
+
+def draft_guids(d: Path) -> list[str]:
+    """The guids of the notes the draft links to, in the order the bridge asks for them."""
+    draft = (d / "draft.md").read_text(encoding="utf-8")
+    return sorted({m.group(0) for _n, url in EVERNOTE_LINK.findall(draft) for m in [GUID.search(url)] if m})
+
+
+def linked_results(d: Path, pairs) -> tuple[dict, str]:
+    """The get_note results of the linked notes, read from --linked GUID=FILE; the message names what is missing."""
+    linked = {}
+    for pair in pairs or []:
+        g, _sep, f = pair.partition("=")
+        if not GUID.fullmatch(g) or not Path(f).is_file():
+            return {}, f"--linked takes GUID=FILE, with the note's get_note result in FILE, not {pair!r}"
+        linked[g] = Path(f).read_text(encoding="utf-8")
+    missing = [g for g in draft_guids(d) if g not in linked]
+    if missing:
+        return {}, ("the draft links to notes not read yet: read each with get_note, save its result to a file, and run "
+                    "plan again with " + " ".join(f"--linked {g}=<file>" for g in missing))
+    return linked, ""
+
+
+def tag_text(images: list[dict]) -> str:
+    """The media tags of the photos, in order, as EXECUTE_WRITE puts them at the top of a note."""
+    return "".join('<div><en-media hash="' + im["hash"] + '" type="' + im["mime"] + '"/></div>' for im in images)
+
+
+def photo_steps(images: list[dict], d: Path, guid: str) -> list[str]:
+    """The upload, tag and finalize calls of the photos, in EXECUTE_WRITE's order."""
+    out = []
+    for im in images:
+        out.append(f'   - start_attachment_upload with noteId {guid}, hash "{im["hash"]}", sizeBytes {im["size"]}. '
+                   f"If the result says alreadyUploaded, skip the upload below.")
+        out.append(f"   - run: python3 {HERE} upload {d} {im['hash']} '<uploadUrl of that result>'. It must print PUT 200.")
+    return out
+
+
+def finalize_steps(images: list[dict], guid: str) -> list[str]:
+    out = []
+    for im in images:
+        size = f", width {im['width']}, height {im['height']}" if im.get("width") else ""
+        out.append(f'finalize_attachment with noteId {guid}, hash "{im["hash"]}", sizeBytes {im["size"]}, '
+                   f'mimeType "{im["mime"]}", filename "{im["name"]}"{size}.')
+    return out
+
+
+def got_flags(images: list[dict]) -> str:
+    return "".join(f" --got {im['hash']}=<downloadUrl of that photo>" for im in images)
+
+
+def plan_new_note(d: Path, meta: dict, linked: dict) -> int:
+    """A new note: the content in pieces, and the numbered calls that create it, add its photos and check it."""
+    plan = plan_write(d, linked, None)
+    if plan.get("error"):
+        print("REFUSED: " + plan["error"] + " Do not change the note any other way: report this line.")
         return 1
-    plan = plan_write(d, {}, Path(a.before).read_text(encoding="utf-8"))
+    for old in d.glob("plan_content_*.enml"):
+        old.unlink()
+    (d / "uploads.json").unlink(missing_ok=True)
+    pieces = []
+    for i, piece in enumerate(split_content(plan["content"]), 1):
+        path = d / PLAN_PIECE.format(i)
+        path.write_bytes(piece.encode("utf-8"))
+        pieces.append((path, len(piece)))
+    images, title, notebook = plan["images"], meta.get("title") or "", meta.get("notebook")
+    guid = "<guid of the new note>"
+    print(f'Plan for the new note "{title}"' + (f', notebook "{notebook}"' if notebook else "")
+          + f", {len(images)} photo(s), {len(pieces)} content part(s). Make these tool calls in this order, one at a "
+          "time; each quoted value is exact.\n")
+    n = 0
+
+    def step(text: str) -> None:
+        nonlocal n
+        n += 1
+        print(f"{n}. {text}")
+
+    step(f'search_notes with query intitle:"{title}" and maxResults 10. If a result has exactly this title, stop and '
+         "report it: the note exists already, so no second one is made.")
+    make = f'create_note with title "{title}"'
+    if notebook:
+        step(f'search_notebooks with query "{notebook}" and maxResults 20. Take the notebookId of the result whose label '
+             f'is exactly "{notebook}". If there is none, stop and report it.')
+        make += " and notebookId set to that id"
+    step(f"{make}. The new note's guid is in its result. Then run: python3 {HERE} created {d} <guid>")
+    if images:
+        step("For each photo, in order:")
+        print("\n".join(photo_steps(images, d, guid)))
+        step(f'edit_note with noteId {guid}, mode "append", content exactly (one line):\n{tag_text(images)}')
+        for line in finalize_steps(images, guid):
+            step(line)
+    for path, size in pieces:
+        step(f'edit_note with noteId {guid}, mode "append", content = the whole text of {path} ({size} characters), '
+             "copied exactly. One call for each part, in the order of the file names.")
+    step(f"get_note with noteId {guid}. Save its result to {d / 'after.json'}; when the result is shown inline, copy its "
+         "ENML into that file.")
+    for im in images:
+        step(f'get_attachment with noteId {guid}, hash "{im["hash"]}". Note the downloadUrl of its result.')
+    step(f"run: python3 {HERE} done {d} --after {d / 'after.json'}{got_flags(images)}. It must print PASS and exit 0. "
+         "If it prints VERIFY FAILED, report that line and change nothing else.")
+    return 0
+
+
+def plan_whole_note(d: Path, meta: dict, linked: dict, before: str) -> int:
+    """An existing note: the one replace call, then the photos the note does not hold yet."""
+    plan = plan_write(d, linked, before)
     if plan.get("error"):
         print("REFUSED: " + plan["error"] + " Do not change the note any other way: report this line.")
         return 1
     (d / "plan_find.enml").write_text(plan["find"], encoding="utf-8")
     (d / "plan_content.enml").write_text(plan["content"], encoding="utf-8")
-    print(f"Call edit_note once: noteId {meta['guid']}, mode replace, find = the whole text of {d / 'plan_find.enml'} "
+    (d / "uploads.json").unlink(missing_ok=True)
+    guid, images = meta["guid"], plan["images"]
+    print(f"Call edit_note once: noteId {guid}, mode replace, find = the whole text of {d / 'plan_find.enml'} "
           f"({len(plan['find'])} characters), content = the whole text of {d / 'plan_content.enml'} "
-          f"({len(plan['content'])} characters), each copied exactly. Then call get_note on the note and run: "
-          f"python3 {HERE} done {d} --after <the file the read was saved to>")
+          f"({len(plan['content'])} characters), each copied exactly.")
+    if not images:
+        print(f"Then call get_note on the note, save its result to {d / 'after.json'}, and run: "
+              f"python3 {HERE} done {d} --after {d / 'after.json'}")
+        return 0
+    print("Then the photos, in order: their upload, then their tags, then their finalize:")
+    print("\n".join(photo_steps(images, d, guid)))
+    print(f'edit_note with noteId {guid}, mode "prepend", content exactly (one line):\n{tag_text(images)}')
+    for line in finalize_steps(images, guid):
+        print(line)
+    print(f"Then get_note on the note, saved to {d / 'after.json'}; get_attachment for each photo (hash, then its "
+          f"downloadUrl); then run: python3 {HERE} done {d} --after {d / 'after.json'}{got_flags(images)}. It must print "
+          "PASS and exit 0.")
     return 0
 
 
-def cmd_done(a) -> int:
-    """Verify a section write from a saved get_note result, as the bridge's /done does."""
+def cmd_plan(a) -> int:
+    """Claude Code: the calls that write the note, from the draft and the get_note results saved to files."""
     socrates_python()
     d = Path(a.dir).resolve()
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-    result = done_write(d, meta["guid"], Path(a.after).read_text(encoding="utf-8"))
+    if meta.get("dest") == "hanji":
+        print("a Hanji note is written with write, not plan")
+        return 1
+    if meta.get("replace_section"):
+        if not a.before:
+            print("a section write starts from the note: run plan with --before <the file holding its get_note result>")
+            return 1
+        plan = plan_write(d, {}, Path(a.before).read_text(encoding="utf-8"))
+        if plan.get("error"):
+            print("REFUSED: " + plan["error"] + " Do not change the note any other way: report this line.")
+            return 1
+        (d / "plan_find.enml").write_text(plan["find"], encoding="utf-8")
+        (d / "plan_content.enml").write_text(plan["content"], encoding="utf-8")
+        print(f"Call edit_note once: noteId {meta['guid']}, mode replace, find = the whole text of {d / 'plan_find.enml'} "
+              f"({len(plan['find'])} characters), content = the whole text of {d / 'plan_content.enml'} "
+              f"({len(plan['content'])} characters), each copied exactly. Then call get_note on the note and run: "
+              f"python3 {HERE} done {d} --after <the file the read was saved to>")
+        return 0
+    if not meta.get("guid"):
+        if a.before:
+            print("this build makes a new note: run plan without --before")
+            return 1
+        linked, msg = linked_results(d, a.linked)
+        if msg:
+            print(msg)
+            return 1
+        return plan_new_note(d, meta, linked)
+    if not a.before:
+        print(f"get_note must be read first: call get_note on noteId {meta['guid']}, save its result to a file, and run "
+              f"plan again with --before <that file>")
+        return 1
+    linked, msg = linked_results(d, a.linked)
+    if msg:
+        print(msg)
+        return 1
+    return plan_whole_note(d, meta, linked, Path(a.before).read_text(encoding="utf-8"))
+
+
+def cmd_created(a) -> int:
+    """Claude Code: keep the guid of the note the subagent created, as the bridge's /created does."""
+    d = Path(a.dir).resolve()
+    guid = a.guid.strip()
+    if not GUID.fullmatch(guid):
+        print(f"not a note guid: {guid!r}")
+        return 1
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    if meta.get("guid") and meta["guid"] != guid:
+        print(f"this build holds the note {meta['guid']} already: the guid {guid} is not stored")
+        return 1
+    meta["guid"] = guid
+    (d / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    print("ok")
+    return 0
+
+
+def cmd_upload(a) -> int:
+    """Claude Code: put one photo's bytes at its signed URL, as the bridge's /upload does, and record the result."""
+    d = Path(a.dir).resolve()
+    images = json.loads((d / "images.json").read_text(encoding="utf-8")) if (d / "images.json").exists() else []
+    im = next((i for i in images if i["hash"] == a.hash), None)
+    if im is None:
+        print(f"no photo {a.hash} in this build")
+        return 1
+    try:
+        result = gcs_upload(a.url, Path(im["path"]))
+    except Exception as e:  # an upload that fails is reported and recorded, never retried here
+        result = f"upload failed: {e}"
+    ups_p = d / "uploads.json"
+    ups = json.loads(ups_p.read_text(encoding="utf-8")) if ups_p.exists() else {}
+    ups[a.hash] = result
+    ups_p.write_text(json.dumps(ups), encoding="utf-8")
+    print(result)
+    return 0 if result.startswith("PUT 2") else 1
+
+
+def cmd_done(a) -> int:
+    """Verify a write from a saved get_note result, as the bridge's /done does."""
+    socrates_python()
+    d = Path(a.dir).resolve()
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    if not meta.get("guid"):
+        print("the build holds no note yet: run created with the note's guid first")
+        return 1
+    got = {}
+    for item in a.got or []:
+        h, _sep, url = item.partition("=")  # split at the first "=": a URL holds "=" too
+        if not h or not url:
+            print(f"--got takes hash=downloadUrl, not {item!r}")
+            return 1
+        got[h] = {"downloadUrl": url}
+    ups_p = d / "uploads.json"
+    up = json.loads(ups_p.read_text(encoding="utf-8")) if ups_p.exists() else None
+    result = done_write(d, meta["guid"], Path(a.after).read_text(encoding="utf-8"), got, up)
     print(result)
     return 1 if "VERIFY FAILED" in result else 0
 
@@ -1907,18 +2145,29 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("dir")
     w = sub.add_parser("write")
     w.add_argument("dir")
-    pl = sub.add_parser("plan", help="Claude Code: the edit_note call of a section write, from a saved get_note")
+    pl = sub.add_parser("plan", help="Claude Code: the calls that write a note, from the draft and saved get_note results")
     pl.add_argument("dir")
-    pl.add_argument("--before", required=True, help="the file holding the note's get_note result")
-    dn = sub.add_parser("done", help="Claude Code: verify a section write from a saved get_note result")
+    pl.add_argument("--before", help="the file holding the get_note result of the note (a whole note or a section)")
+    pl.add_argument("--linked", action="append", help="GUID=FILE: the get_note result of a note the draft links to "
+                    "(repeatable)")
+    cr = sub.add_parser("created", help="Claude Code: keep the guid of the note the subagent created")
+    cr.add_argument("dir")
+    cr.add_argument("guid")
+    up = sub.add_parser("upload", help="Claude Code: put one photo's bytes at its signed upload URL")
+    up.add_argument("dir")
+    up.add_argument("hash")
+    up.add_argument("url")
+    dn = sub.add_parser("done", help="Claude Code: verify a write from a saved get_note result")
     dn.add_argument("dir")
     dn.add_argument("--after", required=True, help="the file holding the get_note result after the edit")
+    dn.add_argument("--got", action="append", help="hash=downloadUrl of a photo's get_attachment result (repeatable)")
     v = sub.add_parser("verify")
     v.add_argument("dir")
     v.add_argument("readback")
     a = ap.parse_args(argv)
     return {"init": cmd_init, "next": cmd_next, "write": cmd_write, "verify": cmd_verify, "link": cmd_link,
-            "extract": cmd_extract, "serve": cmd_serve, "plan": cmd_plan, "done": cmd_done}[a.cmd](a)
+            "extract": cmd_extract, "serve": cmd_serve, "plan": cmd_plan, "created": cmd_created,
+            "upload": cmd_upload, "done": cmd_done}[a.cmd](a)
 
 
 if __name__ == "__main__":

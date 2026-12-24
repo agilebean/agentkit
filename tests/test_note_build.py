@@ -1068,3 +1068,203 @@ def test_literal_lines_skip_headings_tables_links_and_his_own_words() -> None:
     text = ("## Health\n\n- Your ferritin rose to 67 on Ferrovit.\n| a | b |\n- [Detail note](evernote:///view/1/s/a/a/)\n"
             "<!-- verbatim -->\n- i feel great now\n<!-- end verbatim -->\n- He said he feels great today.\n")
     assert nb.literal_lines(text, verbatim="He said he feels great today.") == ["Your ferritin rose to 67 on Ferrovit."]
+
+
+# ---- plan, created, upload and done for Claude Code's Haiku subagent (2026-12-24) ----------------------------------
+
+GUID_NEW = "f760aa60-eb40-444d-91bc-6b6656415bb1"
+NEW_DRAFT = """## Takeaway
+
+- You start at the gate on 2026-11-10, as you said.
+
+## Getting there
+
+You reach the city by the Port Liner from Kobe Airport.
+
+- The Port Liner takes 18 minutes for ¥340.
+"""
+
+
+def _long_draft(sections: int = 4) -> str:
+    """Several sections, each about 2400 characters of invented text as a lead line and five bullets, so the
+    split has to choose its points."""
+    out = []
+    for s in range(1, sections + 1):
+        out.append(f"## Part {s}\n\nYou reach the platform for part {s}.\n")
+        for i in range(1, 6):
+            out.append("- " + " ".join(f"You keep step {i}.{j} of part {s} calm and the bags close to the gate."
+                                       for j in range(1, 6)) + "\n")
+    return "\n".join(out)
+
+
+def _new_build(tmp_path, monkeypatch, capsys, text, photo=None):
+    if photo is not None:
+        text = f"![us](<{photo}>)\n\n" + text
+    d, rc = _as_is(tmp_path, monkeypatch, text)
+    assert rc == 0, capsys.readouterr().out
+    capsys.readouterr()
+    return d
+
+
+def _pieces(d) -> list[str]:
+    return [p.read_text(encoding="utf-8") for p in sorted(d.glob("plan_content_*.enml"))]
+
+
+def test_split_content_joins_neighbours_under_6000_and_keeps_a_long_section_whole() -> None:
+    sec = lambda n, size: f"<h2>S{n}</h2>" + "<div>" + "x" * size + "</div>"
+    content = sec(1, 2000) + sec(2, 2000) + sec(3, 2000) + sec(4, 7000) + sec(5, 100)
+    pieces = nb.split_content(content)
+    assert "".join(pieces) == content
+    assert pieces[0].count("<h2>") == 2 and pieces[1].count("<h2>") == 1 and pieces[2].count("<h2>") == 1
+    assert pieces[2].startswith("<h2>S4</h2>") and "<h2>S5</h2>" in pieces[3]
+    nested = "<h2>A</h2><div><h2>not a split</h2></div>" + "x" * 6000 + "<h1>B</h1>"
+    assert nb.split_content(nested) == [nested[:-len("<h1>B</h1>")], "<h1>B</h1>"]
+
+
+@needs_socrates
+def test_plan_for_a_new_note_writes_pieces_and_names_the_title_notebook_and_commands(tmp_path, monkeypatch, capsys) -> None:
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT)
+    assert nb.main(["plan", str(d)]) == 0
+    out = capsys.readouterr().out
+    assert '"2026-11-10 Test"' in out and '"Affinity"' in out
+    for word in ("search_notebooks", "create_note", "created", "edit_note", 'mode "append"', "get_note", "done", "--after"):
+        assert word in out, word
+    assert f"python3 {nb.HERE} created {d}" in out and f"python3 {nb.HERE} done {d} --after" in out
+    assert "".join(_pieces(d)) == nb.plan_write(d, {}, None)["content"]
+
+
+@needs_socrates
+def test_a_draft_of_several_long_sections_splits_only_at_its_headings(tmp_path, monkeypatch, capsys) -> None:
+    d = _new_build(tmp_path, monkeypatch, capsys, _long_draft())
+    assert nb.main(["plan", str(d)]) == 0
+    pieces = _pieces(d)
+    assert len(pieces) >= 2 and "".join(pieces) == nb.plan_write(d, {}, None)["content"]
+    assert all(p.startswith("<h2") for p in pieces)
+    assert all(len(p) < 6000 or p.count("<h2") == 1 for p in pieces)
+
+
+@needs_socrates
+def test_the_photo_steps_print_hash_size_and_type_and_the_tag(tmp_path, monkeypatch, capsys) -> None:
+    import hashlib
+    img = _photo(tmp_path)
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT, photo=img)
+    assert nb.main(["plan", str(d)]) == 0
+    out = capsys.readouterr().out
+    md5 = hashlib.md5(img.read_bytes()).hexdigest()
+    assert md5 in out and str(img.stat().st_size) in out and "image/png" in out
+    assert f'<div><en-media hash="{md5}" type="image/png"/></div>' in out
+    assert "start_attachment_upload" in out and f"python3 {nb.HERE} upload {d} {md5}" in out
+    assert "finalize_attachment" in out and "width 40" in out and "height 30" in out
+
+
+@needs_socrates
+def test_an_unstamped_draft_is_refused_for_a_new_note(tmp_path, monkeypatch, capsys) -> None:
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT)
+    (d / "draft.md").write_text((d / "draft.md").read_text(encoding="utf-8") + "\nhand edit\n", encoding="utf-8")
+    assert nb.main(["plan", str(d)]) == 1
+    assert "REFUSED:" in capsys.readouterr().out
+
+
+@needs_socrates
+def test_a_new_note_plan_missing_a_linked_note_names_the_guid_to_read(tmp_path, monkeypatch, capsys) -> None:
+    link = f"[2026-12-04~11 Hotel](evernote:///view/39d2f74/s365/{GUID_NEW}/{GUID_NEW}/)"
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT.replace("- The Port", f"- Stay at {link}. The Port"))
+    assert nb.main(["plan", str(d)]) == 1 and GUID_NEW in capsys.readouterr().out
+    saved = tmp_path / "hotel.txt"
+    saved.write_text(json.dumps({"title": "2026-12-04~11 Hotel"}), encoding="utf-8")
+    assert nb.main(["plan", str(d), "--linked", f"{GUID_NEW}={saved}"]) == 0
+
+
+@needs_socrates
+def test_created_then_done_on_the_read_back_from_the_pieces_prints_pass_and_a_changed_number_fails(tmp_path, monkeypatch, capsys) -> None:
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT)
+    assert nb.main(["plan", str(d)]) == 0
+    capsys.readouterr()
+    assert nb.main(["created", str(d), GUID_NEW]) == 0 and capsys.readouterr().out.strip() == "ok"
+    content = "".join(_pieces(d))
+    after = tmp_path / "after.json"
+    after.write_text(json.dumps({"structuredContent": {"title": "2026-11-10 Test",
+                                                        "content": "<en-note>" + content + "</en-note>"}}), encoding="utf-8")
+    assert nb.main(["done", str(d), "--after", str(after)]) == 0
+    assert "PASS" in capsys.readouterr().out
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"structuredContent": {"title": "2026-11-10 Test",
+                                                      "content": "<en-note>" + content.replace("340", "350") + "</en-note>"}}),
+                   encoding="utf-8")
+    assert nb.main(["done", str(d), "--after", str(bad)]) == 1
+    assert "VERIFY FAILED" in capsys.readouterr().out
+
+
+@needs_socrates
+def test_plan_after_created_without_before_asks_for_the_read_and_exits_1(tmp_path, monkeypatch, capsys) -> None:
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT)
+    assert nb.main(["created", str(d), GUID_NEW]) == 0
+    capsys.readouterr()
+    assert nb.main(["plan", str(d)]) == 1
+    assert "--before" in capsys.readouterr().out
+
+
+@needs_socrates
+def test_got_with_a_file_url_containing_equals_verifies_the_md5(tmp_path, monkeypatch, capsys) -> None:
+    import hashlib
+    img = _photo(tmp_path, name="photo=one.png")
+    d = _new_build(tmp_path, monkeypatch, capsys, NEW_DRAFT, photo=img)
+    assert nb.main(["plan", str(d)]) == 0
+    assert nb.main(["created", str(d), GUID_NEW]) == 0
+    capsys.readouterr()
+    md5 = hashlib.md5(img.read_bytes()).hexdigest()
+    tag = f'<div><en-media hash="{md5}" type="image/png"/></div>'
+    after = tmp_path / "after.json"
+    after.write_text(json.dumps({"structuredContent": {"title": "2026-11-10 Test",
+                                                        "content": "<en-note>" + tag + "".join(_pieces(d)) + "</en-note>"}}),
+                     encoding="utf-8")
+    assert nb.main(["done", str(d), "--after", str(after), "--got", f"{md5}={img.as_uri()}"]) == 0
+    assert "1 of 1 downloads match their MD5" in capsys.readouterr().out
+
+
+def test_upload_records_the_result_of_the_put_and_refuses_an_unknown_hash(tmp_path, monkeypatch, capsys) -> None:
+    d = tmp_path / "w"
+    d.mkdir()
+    h = "a" * 32
+    (d / "images.json").write_text(json.dumps([{"path": str(tmp_path / "p.png"), "hash": h, "size": 3,
+                                                "mime": "image/png", "name": "p.png"}]), encoding="utf-8")
+    monkeypatch.setattr(nb, "gcs_upload", lambda url, path: "PUT 200")
+    assert nb.main(["upload", str(d), h, "https://upload.example/signed?x=1"]) == 0
+    assert json.loads((d / "uploads.json").read_text(encoding="utf-8")) == {h: "PUT 200"}
+    assert nb.main(["upload", str(d), "b" * 32, "https://upload.example/signed"]) == 1
+
+
+@needs_socrates
+def test_plan_with_before_for_an_existing_note_writes_find_and_content_and_the_photo_steps(tmp_path, monkeypatch, capsys) -> None:
+    import hashlib
+    monkeypatch.setenv("NOTE_GATE_STAMPS", str(tmp_path / "stamps"))
+    monkeypatch.setenv("NOTE_BUILD_SOCRATES", str(Path.home() / "Software/Prototypes/socrates/.claude/worktrees/evernote-osaka-trip-quality-b1df3d"))
+    img = _photo(tmp_path)
+    (tmp_path / "mine.md").write_text(f"![us](<{img}>)\n\n" + AS_IS)
+    (tmp_path / "base.md").write_text(AS_IS)
+    d = tmp_path / "w"
+    assert nb.main(["init", str(d), "--as-is", str(tmp_path / "mine.md"), "--guid", "g-1",
+                    "--base", str(tmp_path / "base.md")]) == 0
+    capsys.readouterr()
+    before = tmp_path / "before.txt"
+    before.write_text(json.dumps({"id": "g-1", "title": "t",
+                                  "content": nb.enml_module().markdown_to_enml(AS_IS)}), encoding="utf-8")
+    assert nb.main(["plan", str(d), "--before", str(before)]) == 0
+    out = capsys.readouterr().out
+    assert "edit_note" in out and "mode replace" in out
+    assert (d / "plan_find.enml").read_text(encoding="utf-8") and (d / "plan_content.enml").read_text(encoding="utf-8")
+    md5 = hashlib.md5(img.read_bytes()).hexdigest()
+    assert md5 in out and 'mode "prepend"' in out and f"python3 {nb.HERE} upload {d} {md5}" in out
+
+
+@needs_socrates
+def test_plan_for_a_whole_note_without_before_asks_for_the_read(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("NOTE_GATE_STAMPS", str(tmp_path / "stamps"))
+    monkeypatch.setenv("NOTE_BUILD_SOCRATES", str(Path.home() / "Software/Prototypes/socrates/.claude/worktrees/evernote-osaka-trip-quality-b1df3d"))
+    (tmp_path / "mine.md").write_text(AS_IS)
+    (tmp_path / "base.md").write_text(AS_IS)
+    d = tmp_path / "w"
+    assert nb.main(["init", str(d), "--as-is", str(tmp_path / "mine.md"), "--guid", "g-1",
+                    "--base", str(tmp_path / "base.md")]) == 0
+    capsys.readouterr()
+    assert nb.main(["plan", str(d)]) == 1 and "get_note" in capsys.readouterr().out
