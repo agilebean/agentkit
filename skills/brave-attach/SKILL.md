@@ -22,7 +22,11 @@ use the browser pane of the Claude app.
 3. When step 1 refuses a site, as it does Naver, stop there: no attach, no
    other browser and no opencode started for it. Say it in one sentence and
    give Chaehan the question to paste into opencode.
-4. Close the tabs you opened.
+4. Close the tabs you opened, before the reply. When `tabs_close_mcp` refuses
+   one (it left the session's tab group), close it through the debugging port:
+   `curl -s http://127.0.0.1:9222/json` lists each tab's id and address, and
+   `curl -s -X PUT http://127.0.0.1:9222/json/close/<id>` closes it. Close only
+   a tab you opened, then list the tabs again to see that it is gone.
 
 ## Attach script, in opencode and in Claude
 1. `python skills/brave-attach/scripts/brave_attach.py`.
