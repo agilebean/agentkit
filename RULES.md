@@ -2781,6 +2781,7 @@ This holds for every task and every session, and nobody has to ask for it. Work 
 
 - Delete every scratch file and directory you created. Captures under a tool's working directory, temp renders placed next to the artifact, and one-off scripts all qualify. Before scratch goes, take from it the figures the report needs, such as each model's cost per step: in failure 297 the deleted scratch database held the split of US$12.76 between the judge and the replies.
 - Stop the background processes you started, local file servers included.
+- A leftover of another agent session is cleaned up when you find it, never reported to Chaehan as something to decide. A process is a leftover when all three hold: an agent's command started it (its parent, its environment or a scratch folder shows that), the session or step it served has ended, and no connection to it is open. Stop it and name it in one clause of the report. A process Chaehan started, or one a running session uses, stays. Failure 333: a file server that had run since 2026-11-30 from a folder the agent had just deleted was reported as "I didn't start it, so I left it running" (Chaehan, 2026-12-24: "this is common sense. how am i supposed to know that this must be cleaned up later?").
 - What you opened on Chaehan's screen or left in Chaehan's folders is scratch too: a browser tab, an open Save window, a hidden browser with its profile, a download whose copy stands in its folder. Close or delete it as soon as its step is done, and compare a duplicate with the kept file before it goes to the Trash. A file you did not make stays. Failure 326: two open Save windows, six browser tabs and two duplicate receipts on the Desktop were still there when the agent reported the task done.
 - An experiment that replays an agent to measure its replies gives it read tools only (read, grep, glob, list, web, skills) and runs on a copy of the session database. The reply text is what is measured, and a write the replayed request asks for is no part of it. A block written as patterns over command text leaks: a heredoc or a script builds the path out of sight, a command-line tool reads its credentials from the home folder, and opencode's `session_move` changes the session's folder. Before the first run, a probe asks the replayed agent to write to each real store and passes only when every write fails; after the last run, `git log --since` in every repository and the version list of every note store show no change. Failure 296: replays of past sessions rewrote two Evernote notes 39 times and pushed four commits to three repositories.
 - Run `git status` before finishing. Delete the untracked paths that are yours. Do not leave them for the user to clear, and never commit them.
@@ -2795,7 +2796,7 @@ Stated 2026-09-30: "always cleanup after such experiments"; 2026-12-23: "cleanup
 
 Neighbours: rules 163 and 203.
 
-Evidence: failures 198, 278, 296, 297 and 326, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
+Evidence: failures 198, 278, 296, 297, 326 and 333, and the entry "Evidence for rule 90", in socrates `agent/failures.md`.
 
 ### 91. The banned-token sweep is a step on the finished draft, not an intention
 
@@ -5568,6 +5569,11 @@ words and in this order, what was wrong, where you fixed it and why there, and
 what the test showed, or that no test can see the change yet. A turn that ends on a status and a question about where
 to click hands the task back.
 
+A gap the report names ("there is no fallback for this", "the tool cannot do that") is a claim like any other: it
+stands on a run that failed, and the tool's own options were read first. A gap you can close in the same task is
+closed, not listed. Failure 334: the report said that Claude Haiku cannot answer a script's tool calls, while the
+command it uses has an option for structured answers that does it, found in one try once Chaehan asked why.
+
 A passed test credits the fix only when nothing else changed since the last
 failed one. Before the report names a cause, read the state again (the
 settings, the answers in between) for what Chaehan or another session changed
@@ -5881,10 +5887,10 @@ rewritten. `agentkit/scripts/instruction_lint.py` flags a paragraph that
 asks for such an element with no empty case (I1), or writes the empty case as a sentence (I2); it runs on a skill, command or
 agent file whenever one is written. The empty case of a section, heading or field is its absence, never a sentence that says it is empty: a heading over "nothing came up" is a section read for nothing. A checker never demands an element the record can lack (a section, a count of quotes on a topic), since that demand forces filler. The test for a note: for each section, ask whether a record line holds its matter; when none does, the heading is gone.
 
-The model is fixed: DeepSeek through opencode does the work, on the free model
-and then on the OpenCode Go subscription, and Claude Haiku in Claude Code is its
-fallback (rule 262). A stronger model is never offered as an option;
-when DeepSeek's output drifts, the instructions or the setup change.
+The model is fixed: Claude Haiku does the work Claude Code hands over, and
+DeepSeek the work of a session inside opencode (rule 262). A stronger model is
+never offered as an option; when the output drifts, the instructions or the
+setup change.
 
 Neighbours: rule 11.
 
@@ -6137,21 +6143,21 @@ Neighbours: rules 174 and 245.
 
 Evidence: the entry "Evidence for rule 259" in socrates `agent/failures.md`.
 
-### 262. When Chaehan asks Claude for changes, code and trivial edits go to opencode DeepSeek
+### 262. When Chaehan asks Claude for changes, code and trivial edits go to Claude Haiku
 
-Two kinds of change go to the socrates agent in opencode on DeepSeek, never made by Claude Code itself. A code implementation: a script, a test, a fix, a feature, once the diagnosis says what is wrong. A trivial edit: one whose content Chaehan's words fully give and that needs no rule or diagnosis, such as a date or a window, a value, a name, a typo or a pointer in a record or a note. Claude keeps the diagnosis, the design of a rule or an instruction, the analysis, the brief and the check.
+Two kinds of change go to a subagent on Claude Haiku, never made by the main Claude Code session itself. A code implementation: a script, a test, a fix, a feature, once the diagnosis says what is wrong. A trivial edit: one whose content Chaehan's words fully give and that needs no rule or diagnosis, such as a date or a window, a value, a name, a typo or a pointer in a record or a note. The write of an Evernote note is such a job too (evernote skill, "A text you wrote, from Claude Code"). Claude keeps the diagnosis, the design of a rule or an instruction, the analysis, the brief and the check.
 
-The brief names the files, Chaehan's words verbatim with their date, and the skill that writes the record (a travel date goes through the itinerary-sync skill). For code it also names the defect with the input that shows it, the test that must fail before the fix and pass after it, and the suite to run, and it says to commit and push by filename. A test case in a brief for agentkit is an invented message of the same shape, never one of Chaehan's turns, because the commit goes public (rule 250): on 2026-11-30 a brief listed lines from his health sessions as test cases, and DeepSeek's commit published them. Claude hands it over from the main socrates checkout:
+Claude hands the job over with the Agent tool, `model: "haiku"`, and starts it in the background. The brief names the checkout to work in, the files, the files another agent is changing, Chaehan's words verbatim with their date, and the skill that writes the record (a travel date goes through the itinerary-sync skill). For code it also names the defect with the input that shows it, the test that must fail before the fix and pass after it, and the suite to run. Haiku leaves its change uncommitted; Claude reads the diff, runs the tests itself (rule 5), commits and pushes by filename, and reports what Haiku could not settle. A test case in a brief for agentkit is an invented message of the same shape, never one of Chaehan's turns, because the commit goes public (rule 250): on 2026-11-30 a brief listed lines from Chaehan's health sessions as test cases, and the commit published them. A request with both kinds is split: Claude makes its part first, then hands over the rest as one brief. Two jobs run side by side only when they touch different files.
 
-```
-cd ~/Software/Prototypes/socrates && opencode run --standalone --auto --agent socrates -m 'opencode/deepseek-v4.1-flash-free#high' --format json "<brief>" < /dev/null
-```
+The order of models, one for each place a model is called:
 
-The run goes in the background, on the free DeepSeek model; the OpenCode Go subscription (`opencode-go/deepseek-v4.1-flash#high`) is tried next only while it is paid, and it ended on 2026-12-05. When opencode's models refuse or do not answer, the same brief goes to Claude Haiku on Chaehan's Claude plan: a subagent of the running Claude Code session with the model `haiku`, told to work in the checkout the brief names. The direct DeepSeek API (`deepseek/...`), which bills per call, is no fallback for any run (Chaehan, 2026-12-24: "currently i only use claude so the new fallback should not be deepseek api but claude haiku"). A script that needs one answer from a model calls `agentkit.llm.complete()`, which asks OpenCode Go and, when it refuses, Haiku. opencode itself has no Haiku without the Go subscription, so a session inside it falls back to the free model. Before Claude says the change is made, it reads the commit and, for code, runs the tests itself (rule 5), and it reports what DeepSeek could not settle. A request with both kinds is split: Claude makes its part first, commits it, and then hands over the rest as one brief, so both land on the same main. Inside opencode the rule does not apply, since DeepSeek makes the change itself.
+- **A job Claude hands over:** Haiku. When Claude's usage limit stops it, the same brief goes to opencode on Chaehan's DeepSeek key, from the main socrates checkout: `opencode run --standalone --auto --agent socrates -m deepseek/deepseek-flash --format json "<brief>" < /dev/null`. That key bills per call, so the report says that it was used.
+- **A script that calls `agentkit.llm`:** OpenCode Go, which refuses since its subscription ended on 2026-12-05, then Haiku, then the DeepSeek key, and the key only when Haiku stopped at Claude's usage limit. Tool calls take the same order. `AGENTKIT_LLM_FALLBACK=haiku` keeps a run off the key, and `experiment_guard.py` sets it, because an experiment never bills per call (rule 75).
+- **A session inside opencode:** opencode has no Haiku without the Go subscription, so it uses the free DeepSeek model, and this rule does not apply there, since DeepSeek makes the change itself.
 
-Chaehan, 2026-11-29: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as his example; the test "edits your words fully give" is his choice of the same day. The first version kept code with Claude, and he widened it the same day: "fix that you should always use opencode deepseek for code implementations and simple changes like that" (failure 274).
+Chaehan, 2026-12-24: "they should go directly to haiku from now on" and "the deepseek key should continue as fallback if haiku isn't available bec the rate limit was reached". What goes over was set on 2026-11-29, when opencode DeepSeek was the model: "put into agent rules that if claude is asked, then all trivial changes should always go via opencode deepseek", with the travel window as Chaehan's example; the test "edits your words fully give" is Chaehan's choice of the same day, and code was added the same day (failure 274).
 
-Neighbours: rules 3 and 257.
+Neighbours: rules 3, 75 and 257.
 
 ### 263. As chaehan.so@virtualfriend.chat the browser is Safari; as chaehan.so@gmail.com it is Brave
 
