@@ -3235,9 +3235,11 @@ When the user rejects versions of an artifact as wrong — "totally wrong", "nev
 
 Stated 2026-10-05: "what are you doing? i told you to discard v10 and v11 instead of making a v12!!!!"
 
+In code, a revert is the old text from git. "Revert this" or "it didn't look like this before" is answered with `git log -S'<the text>'` for the commit that changed it and `git show <commit>^:<file>` for the lines before it, and those lines go back as they stood. No new code takes their place. Clutter Chaehan wants out is compared with the output from before that commit, and a line that was there already is named to Chaehan and stays until Chaehan says otherwise. The revert goes out alone, and it is done when the running system shows the old state, never while it waits in a folder. 2026-12-25: "you shouldn't just remove it but look in the git history how the code was before".
+
 Neighbours: rules 110, 218 and 224.
 
-Evidence: the entry "Evidence for rule 114" in socrates `agent/failures.md`.
+Evidence: failure 341 and the entry "Evidence for rule 114", in socrates `agent/failures.md`.
 
 ### 115. Arial is never used, not even as a fallback
 
@@ -3475,9 +3477,11 @@ An artifact carries requirements: its page backgrounds, its anchors, its marks, 
 
 A task survives its own sub-steps the same way. When Chaehan answers a question that was one angle of a larger task ("Cut the studies" inside "prevent that deepseek forcibly wants to fill out a requested variable ... try to solve this problem from different angles"), the reply carries out the angle and then reports the task: each angle he named, done, open or not started. A finished sub-step is never reported as the finished task.
 
+An ordered step stays ordered when Chaehan's next message names only another one. Chaehan asks for changes A and B, both are ready, and Chaehan writes "push A": the first line of the reply says that B is not live, before Chaehan tests, or the question tool asks whether B goes too. A last-paragraph mention does not count, because Chaehan tests what should be there (2026-12-25: "i assumed the prod test on flux 1.5!!!").
+
 Neighbours: rules 5, 136 and 224.
 
-Evidence: failures 14, 200, 204 and 206, and the entry "Evidence for rule 135", in socrates `agent/failures.md`.
+Evidence: failures 14, 200, 204, 206 and 342, and the entry "Evidence for rule 135", in socrates `agent/failures.md`.
 
 ### 136. A specification applies to its class
 
