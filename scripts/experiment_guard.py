@@ -35,7 +35,7 @@ A runner that calls `claude -p` passes CLAUDE_READ_ONLY_ARGS, so the reply
 under test has read tools only (RULES.md 90), and before its first call it
 captures one request at a local stand-in server that calls no model and
 stops unless `tools_beyond_read()` finds none. Without the flags a run
-inherits Chaehan's default bypassPermissions and reaches the Gmail connector
+inherited the bypassPermissions default of that time and reached the Gmail connector
 through ToolSearch (socrates failure 296, 2026-12-05).
 """
 from __future__ import annotations
