@@ -25,7 +25,7 @@ code's design in the skill: the project README is the source and drifts first.
 | Skill | What it does | Detail and code |
 |---|---|---|
 | `brave-attach` | opens web pages in Chaehan's Brave, from Claude and opencode, and attaches a Selenium driver for browser automation | `scripts/` |
-| `date-analysis` | a date recording into the Affinity note: the turning point, her feelings, the comparison with earlier dates, quotes with times | socrates `skills/date-analysis`, Drive Affinity folder |
+| `date-analysis` | a date recording into the Affinity note: the turning point, her feelings, the comparison with earlier dates, quotes with times | socrates `skills/date-analysis`, Dropbox Affinity folder |
 | `evernote` | reads, writes, searches and appends Evernote notes by title through the Thrift CLI; one label keeps its place, its value follows it | `briefs/`, `scripts/` |
 | `foyer-claim` | one PDF per provider from the day's scans, a patient page with each invoice and the total, filed in the claims folder | `scripts/` |
 | `gmail-setup` | sends and reads Gmail, including the KUBS mailbox `chaehanso@korea.ac.kr`; re-consents OAuth | `scripts/`; `README.md` at the repo root |
