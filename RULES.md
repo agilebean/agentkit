@@ -2912,6 +2912,8 @@ When a pass changes an artifact the user keeps or is reviewing (a deck, a docume
 
 A moved shape is a full stop, not a note. Seeing the moved timestamp and installing regardless is the failure; the check exists exactly so the pass stops and asks.
 
+A change to a running service is verified through the user's own first step on the live system. The test starts the service with the command production uses, taken from the code that launches it, and after the deploy it opens the live entry point and waits for the result the user would see. A process that runs, a page that answers and a test with stand-ins prove none of this. When a change renames something production depends on, such as an environment, a path or a key, every place that names it is searched by its bare name first.
+
 Stated 2026-10-01: "why did you put the slide before not after the divider slide which is the blue one???"
 
 Neighbours: rules 53, 141 and 226.
