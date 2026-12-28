@@ -6188,7 +6188,7 @@ A document lives in the folder of its purpose and never in a loose pile. In socr
 
 Names follow Chaehan's decision of 2026-11-23: `YYYY-MM-DD <words>.md`, lowercase words separated by spaces, no dashes. A folder that names the kind makes a kind word at the end optional, and three or more files of one work share a folder named for it.
 
-In Chaehan's Google Drive the files of one job go into one folder named for that job. Read the existing folders first and create it inside the one that fits best. A loose file or a new folder at the top level is wrong there (Chaehan, 2026-12-22: "you shouldn't create a random folder").
+Chaehan's Google Drive (virtualfriend.chat) holds company and KUBS files only: a personal file (health, money, property, people, hobbies) goes into the matching existing Dropbox folder, and no subject folder is made for it in the Drive (Chaehan, 2026-12-28: "google drive is only for company"). In that Drive the files of one job go into one folder named for that job. Read the existing folders first and create it inside the one that fits best. A loose file or a new folder at the top level is wrong there (Chaehan, 2026-12-22: "you shouldn't create a random folder").
 
 Every folder of documents has an `index.md` written by `scripts/docs_index.py <folder> --write`, and `--check` finds a stale one. The index is rewritten in the commit that adds, moves or deletes a document, and an agent looks in the index of the repository it works in before it searches.
 
