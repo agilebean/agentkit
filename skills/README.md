@@ -45,6 +45,7 @@ code's design in the skill: the project README is the source and drifts first.
 | `sourcing` | provider comparison tables in `memory/src_*.md`: vendors, quotes, reply checks | `README.md` (the routing rule for `src_` files) |
 | `stock-analysis` | scores AI, chip and robotics stocks 0-10 on cash, R&D, CEO, debt and outlook into the dated Hanji "Stock Review"; positions stay in socrates | `scripts/quotes.py` (Yahoo prices and accounts, the score), `reference.md` (listings, universe); socrates `memory/stocks.md` |
 | `swim-workout-interview` | drills for a new swim workout into `config/course_config.yaml`, one date at a time | swim `AGENTS.md` (Drill entry) |
+| `tax-return` | a yearly tax return, German or US, private or company: every line's entry beside last year's in Evernote, with a figure and a PDF; the instructions live in socrates `skills/`, because they name private records | socrates `skills/tax-return` (`returns/` one file per return, `scripts/`) |
 | `update-swim-css` | a 200 m + 400 m swim test into CSS, its effort zones and `config/benchmark.yaml` | swim `config/benchmark.yaml`, `swim/AGENTS.md` |
 | `vendor-bump` | rolls every consumer repo's pinned agentkit ref to a new tag | `scripts/` |
 | `seoul-room` | weekly 33m2 rooms screened against the pool, floor, interior and rate criteria | socrates `skills/seoul-room` |
