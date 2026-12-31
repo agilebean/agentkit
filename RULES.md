@@ -3066,9 +3066,27 @@ The test: a stranger reading only the snapshot can tell what Chaehan did this
 chapter and what it took from him. A snapshot that reads as an issue list
 fails.
 
+**A yearly retrospective starts from what hurt.** Before a tip or a pattern is
+written, list every episode of the year that made Chaehan suffer, from memory,
+from his talks with friends (the Evernote notes named by date and person hold
+his own hindsight) and from the farewells, and only then look for what repeats:
+
+- A pattern is one mechanism that shows in at least three episodes from
+  different parts of his life. It names what he did, what that hid from him,
+  and what has already worked against it in his own year. An episode that
+  happened once stays in its table.
+- A tip passes when it would change a decision in a matter that has nothing to
+  do with its example. A tip that restates the example ("get promises into the
+  contract") fails.
+- The patterns decide how many rows there are. Three that hold are the
+  deliverable, and the row count or the headings of the earlier version are no
+  form to fill.
+- A sentence that gives advice Chaehan already follows somewhere says where he
+  follows it and where he drops it, because that difference is the insight.
+
 Neighbours: rule 22.
 
-Evidence: failures 182 and 183, and the entry "Evidence for rule 105", in socrates `agent/failures.md`.
+Evidence: failures 182, 183 and 347, and the entry "Evidence for rule 105", in socrates `agent/failures.md`.
 
 ### 106. Lists are real lists, and a colon subheader gets its own line
 
