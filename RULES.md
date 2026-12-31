@@ -3089,6 +3089,12 @@ his own hindsight) and from the farewells, and only then look for what repeats:
   number and slogan. His master plan is read last, for what was settled since.
 - The work ends with its row in the yearly task schedule: the slogans in it are
   the current ones, and the box is checked.
+- Two tips that hide the same thing from him are one tip with two examples:
+  before the write, each pair is read side by side and asked what it keeps him
+  from seeing.
+- Hands-on advice goes to the challenges he names as hard for the coming year,
+  each with a first step, its date and the fact of his own it rests on. A step
+  that needs a person or an office is checked for whether that person exists.
 - A sentence that gives advice Chaehan already follows somewhere says where he
   follows it and where he drops it, because that difference is the insight.
 
