@@ -3081,6 +3081,14 @@ his own hindsight) and from the farewells, and only then look for what repeats:
 - The patterns decide how many rows there are. Three that hold are the
   deliverable, and the row count or the headings of the earlier version are no
   form to fill.
+- The retrospective of the year before, with its ratings and his own prompt for
+  the analysis, is read beside this year's. Count across both years: what all
+  the top-rated highlights share, in which form each friend was good and in
+  which he was a downer, which errands cost little stress and who carried them.
+- Each insight stands in one place, and the other sections point to it by its
+  number and slogan. His master plan is read last, for what was settled since.
+- The work ends with its row in the yearly task schedule: the slogans in it are
+  the current ones, and the box is checked.
 - A sentence that gives advice Chaehan already follows somewhere says where he
   follows it and where he drops it, because that difference is the insight.
 
