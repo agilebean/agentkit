@@ -195,7 +195,7 @@ skill's "Note structure rules" (dated title as the first word, the graphic first
 a Takeaway only for a meeting summary or an analysis of Chaehan's results, bookings as
 bullet hierarchies, options as a table below the bullets, every place name a
 map link (Naver Map in Korea, Google Maps elsewhere), neutral titles, every fact
-Chaehan gave kept once). Before a create, search the notebook for the topic and resolve what the new note supersedes
+Chaehan gave kept once). A new note is the last resort: when an existing note serves the purpose, the new lines go into it (the test is in RULES.md rule 31). Before a create, search the notebook for the topic and resolve what the new note supersedes
 (RULES.md rule 31); a dated snapshot is never superseded.
 
 **Notebooks.** A note goes into its topic's notebook, never the first one. The

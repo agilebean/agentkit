@@ -1304,7 +1304,18 @@ Neighbours: rules 81, 146 and 171.
 
 Evidence: failures 10, 177 and 179, and the entry "Evidence for rule 30", in socrates `agent/failures.md`.
 
-### 31. New or reworked notes sweep the superseded Evernote copies automatically
+### 31. A new note is the last resort, and a new or reworked note sweeps its superseded copies automatically
+
+**Before a create, in Evernote or Hanji, look for the note that already serves
+the purpose, and update it.** A task that comes back (a yearly tax, a renewal, a
+check-up) has one note without a year in its title: the new due date and amount
+replace the old ones in it, and no copy is made for the new year. Test: take
+away everything the existing note already says; when a few lines are left, they
+go into that note, and a new note is made only when most of it stands nowhere
+else. Three kinds are still made: a note Chaehan asks for, a dated snapshot, and
+the Hanji copy that "evernote it" orders. Chaehan, 2027-01-01: "you shouldn't
+unnecessarily make new notes in evernote or hanji. a duplication of info in
+useless. always strive for parsimony".
 
 Every time an Evernote note is created for an artifact — and every time
 an existing artifact is reworked, renamed, or declared superseded — sweep
@@ -1336,7 +1347,7 @@ no fold, no trash, no rename. The sweep above covers undated working notes and
 same-date drafts of one snapshot, never an earlier date. When in doubt whether
 a note is a dated snapshot, ask.
 
-Failure mode: a new or reworked note left beside its superseded sibling in the notebook.
+Failure mode: a new note that repeats an existing one, or a new or reworked note left beside its superseded sibling in the notebook.
 
 Neighbours: rule 28.
 

@@ -129,6 +129,8 @@ Every note must be created in its topic's notebook, never the default.
 
 ## Creating or reworking a note: sweep superseded copies first (RULES.md rule 31)
 
+A new note is the last resort: when an existing note serves the same purpose, the new lines go into it and no note is created, also for a task that comes back each year (the test is in rule 31).
+
 Before a `create`, search the target notebook for the topic
 (`search "<title stem>" --notebook "<notebook>"`) and resolve what the new
 note supersedes: fold any unique content into the new note, then delete
