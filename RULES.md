@@ -5775,9 +5775,11 @@ A ban a skill states is checked against the skill's own steps before it is repea
 
 **Never state the state; cite the measurement.** When you claim something about the present — a file's content, the working tree, a process, a date, a service — you must cite the command you ran this turn and what it showed. If you ran no such command this turn, you do not know the state: say so, then measure. A measurement from an earlier turn is evidence for nothing in this turn. When a memory contradicts a fresh measurement, write what the measurement shows. Run one measurement per claim; a compound command (e.g. `git status && git log`) invites attending to only one part of its output.
 
+**A rate is read period by period.** Before a frequency or an average per week or month is stated, the counts are listed for each week or month, and a span that holds a closure, a trip or an illness is cut out of the average or named beside it. The test: the stated rate matches what most of the periods show.
+
 Neighbours: rules 124, 222 and 249.
 
-Evidence: failure 252, and the entry "Evidence for rule 238", in socrates `agent/failures.md`.
+Evidence: failures 252 and 350, and the entry "Evidence for rule 238", in socrates `agent/failures.md`.
 
 ### 239. A table's row order is the user's, and a projection renders it, never sorts it
 
