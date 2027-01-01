@@ -660,9 +660,11 @@ This applies especially to:
 - Name extraction where frequency-based heuristics pick OCR noise over real names
 - Classification where keyword lists miss the domain-specific terms in real data
 
+**A data fix is checked in every view that reads the data.** After a record is restored or corrected, each table, chart or panel the user reads it in is opened, and the latest records are looked for there. A count in the raw file proves nothing about what the views show.
+
 Neighbours: rules 137 and 204.
 
-Evidence: the entry "Evidence for rule 13" in socrates `agent/failures.md`.
+Evidence: failure 352 and the entry "Evidence for rule 13" in socrates `agent/failures.md`.
 
 ### 14. Environment substitution is a false convenience — never auto-launch a substitute profile, credential, or directory
 
